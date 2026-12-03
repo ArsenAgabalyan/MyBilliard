@@ -1,0 +1,11 @@
+C:\Users\User\Source\Repos\ArsenAgabalyan\MyBilliard\Billiard\Billiard\bin\Debug\Billiard.exe.config
+C:\Users\User\Source\Repos\ArsenAgabalyan\MyBilliard\Billiard\Billiard\bin\Debug\Billiard.exe
+C:\Users\User\Source\Repos\ArsenAgabalyan\MyBilliard\Billiard\Billiard\bin\Debug\Billiard.pdb
+C:\Users\User\Source\Repos\ArsenAgabalyan\MyBilliard\Billiard\Billiard\obj\Debug\Billiard.csproj.AssemblyReference.cache
+C:\Users\User\Source\Repos\ArsenAgabalyan\MyBilliard\Billiard\Billiard\obj\Debug\Billiard.csproj.SuggestedBindingRedirects.cache
+C:\Users\User\Source\Repos\ArsenAgabalyan\MyBilliard\Billiard\Billiard\obj\Debug\Billiard.Form1.resources
+C:\Users\User\Source\Repos\ArsenAgabalyan\MyBilliard\Billiard\Billiard\obj\Debug\Billiard.Properties.Resources.resources
+C:\Users\User\Source\Repos\ArsenAgabalyan\MyBilliard\Billiard\Billiard\obj\Debug\Billiard.csproj.GenerateResource.cache
+C:\Users\User\Source\Repos\ArsenAgabalyan\MyBilliard\Billiard\Billiard\obj\Debug\Billiard.csproj.CoreCompileInputs.cache
+C:\Users\User\Source\Repos\ArsenAgabalyan\MyBilliard\Billiard\Billiard\obj\Debug\Billiard.exe
+C:\Users\User\Source\Repos\ArsenAgabalyan\MyBilliard\Billiard\Billiard\obj\Debug\Billiard.pdb
