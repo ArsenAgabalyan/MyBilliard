@@ -62,6 +62,10 @@ namespace Billiard
         private const float MaxPullBackPixels = 190f;
         private const float MaxShotSpeed = 26f;
 
+        private const float MaxTurnSeconds = 30f;
+        private float turnTimeRemaining = MaxTurnSeconds;
+        private DateTime lastTickTime = DateTime.Now;
+
         private int currentPlayer = 1;
         private BallGroup player1Group = BallGroup.None;
         private BallGroup player2Group = BallGroup.None;
@@ -98,6 +102,7 @@ namespace Billiard
             SetupTable();
             ResetGame();
 
+            lastTickTime = DateTime.Now;
             gameTimer.Interval = 15;
             gameTimer.Tick += GameLoop;
             gameTimer.Start();
@@ -155,6 +160,8 @@ namespace Billiard
             pocketCounter = 0;
             bannerTitle = "";
             bannerSubtitle = "";
+            turnTimeRemaining = MaxTurnSeconds;
+            lastTickTime = DateTime.Now;
 
             float cueX = tableFelt.Left + tableFelt.Width * 0.25f;
             float cueY = tableFelt.Top + tableFelt.Height * 0.5f;
@@ -217,6 +224,12 @@ namespace Billiard
 
         private void GameLoop(object sender, EventArgs e)
         {
+            DateTime now = DateTime.Now;
+            float elapsedSeconds = (float)(now - lastTickTime).TotalSeconds;
+            lastTickTime = now;
+
+            if (elapsedSeconds > 0.1f) elapsedSeconds = 0.1f;
+
             if (currentState != GameState.Playing || gameOver) return;
 
             bool needsRedraw = false;
@@ -245,20 +258,29 @@ namespace Billiard
 
                 needsRedraw = true;
             }
-            else if (!ballInHand)
+            else
             {
-                float angleDiff = NormalizeAngle(targetAimAngle - aimAngle);
-                if (Math.Abs(angleDiff) > 0.00005f)
+                turnTimeRemaining -= elapsedSeconds;
+                if (turnTimeRemaining <= 0f)
                 {
-                    aimAngle = NormalizeAngle(aimAngle + angleDiff * 0.28f);
-                    needsRedraw = true;
+                    turnTimeRemaining = MaxTurnSeconds;
+                    HandleTurnTimeout();
                 }
+                needsRedraw = true;
 
-                float powerDiff = targetPullPower - pullPower;
-                if (Math.Abs(powerDiff) > 0.0005f)
+                if (!ballInHand)
                 {
-                    pullPower += powerDiff * 0.35f;
-                    needsRedraw = true;
+                    float angleDiff = NormalizeAngle(targetAimAngle - aimAngle);
+                    if (Math.Abs(angleDiff) > 0.00005f)
+                    {
+                        aimAngle = NormalizeAngle(aimAngle + angleDiff * 0.28f);
+                    }
+
+                    float powerDiff = targetPullPower - pullPower;
+                    if (Math.Abs(powerDiff) > 0.0005f)
+                    {
+                        pullPower += powerDiff * 0.35f;
+                    }
                 }
             }
 
@@ -266,6 +288,29 @@ namespace Billiard
             {
                 Invalidate();
             }
+        }
+
+        private void HandleTurnTimeout()
+        {
+            isPullingCue = false;
+            targetPullPower = 0f;
+            pullPower = 0f;
+            validPotThisTurn = false;
+            foulThisTurn = false;
+
+            Ball cue = balls.First(b => b.IsCue);
+            if (cue.Pocketed)
+            {
+                cue.Pocketed = false;
+                cue.Vx = 0;
+                cue.Vy = 0;
+                PlaceCueBallDefault(cue);
+            }
+
+            ballInHand = true;
+            currentPlayer = currentPlayer == 1 ? 2 : 1;
+            turnTimeRemaining = MaxTurnSeconds;
+            SnapAimToMouse();
         }
 
         private float NormalizeAngle(float angle)
@@ -478,6 +523,7 @@ namespace Billiard
 
             validPotThisTurn = false;
             foulThisTurn = false;
+            turnTimeRemaining = MaxTurnSeconds;
             SnapAimToMouse();
         }
 
@@ -541,6 +587,7 @@ namespace Billiard
                 }
                 else if (currentState == GameState.Paused)
                 {
+                    lastTickTime = DateTime.Now;
                     currentState = GameState.Playing;
                     Invalidate();
                 }
@@ -594,6 +641,7 @@ namespace Billiard
 
                 if (pauseResumeBtnRect.Contains(e.Location) || menuBtnRect.Contains(e.Location))
                 {
+                    lastTickTime = DateTime.Now;
                     currentState = GameState.Playing;
                     Invalidate();
                 }
@@ -862,7 +910,7 @@ namespace Billiard
                 y += 22;
                 g.DrawString("  Сплошные (1–7) или Полосатые (9–15).", bodyFont, Brushes.WhiteSmoke, lx, y);
                 y += 26;
-                g.DrawString("• Если игрок забил свой шар — ход остается за ним.", bodyFont, Brushes.WhiteSmoke, lx, y);
+                g.DrawString("• На каждый удар дается 30 секунд. Если время вышло — ход и биток в руке переходят сопернику.", bodyFont, Brushes.WhiteSmoke, lx, y);
                 y += 26;
                 g.DrawString("• Забитие белого битка — фол: соперник ставит биток в любое место стола.", bodyFont, Brushes.WhiteSmoke, lx, y);
                 y += 26;
@@ -1000,11 +1048,28 @@ namespace Billiard
 
             int infoX = leftAligned ? startX : startX + avatarSize + 10;
 
+            float timeFraction = Math.Max(0f, Math.Min(1f, turnTimeRemaining / MaxTurnSeconds));
+            Color timerColor = GetTimerColor(timeFraction);
+
+            if (isActive)
+            {
+                Rectangle outerRing = new Rectangle(avatarRect.X - 4, avatarRect.Y - 4, avatarRect.Width + 8, avatarRect.Height + 8);
+                using (GraphicsPath bgRingPath = CreateRoundedRect(outerRing, 13))
+                using (Pen bgRingPen = new Pen(Color.FromArgb(40, 52, 74), 4.5f))
+                {
+                    g.DrawPath(bgRingPen, bgRingPath);
+                }
+
+                float drawFraction = ballsMoving ? 1f : timeFraction;
+                Color ringColor = ballsMoving ? Color.FromArgb(72, 224, 96) : timerColor;
+                DrawAvatarTimerRing(g, outerRing, 13f, drawFraction, ringColor, 4.5f);
+            }
+
             using (GraphicsPath avPath = CreateRoundedRect(avatarRect, 10))
             using (SolidBrush avBg = new SolidBrush(playerNum == 1 ? Color.FromArgb(38, 128, 224) : Color.FromArgb(215, 65, 65)))
             {
                 g.FillPath(avBg, avPath);
-                using (Pen avRim = new Pen(isActive ? Color.FromArgb(85, 235, 95) : Color.FromArgb(80, 95, 120), isActive ? 3f : 1.5f))
+                using (Pen avRim = new Pen(Color.FromArgb(70, 85, 110), 1.5f))
                     g.DrawPath(avRim, avPath);
             }
 
@@ -1021,14 +1086,19 @@ namespace Billiard
                     g.FillPath(nbBg, nbPath);
 
                 string pName = $"Player {playerNum}";
+                int secLeft = Math.Max(0, (int)Math.Ceiling(turnTimeRemaining));
                 string statusText = isActive
-                    ? (ballInHand ? "BALL IN HAND" : "YOUR TURN")
+                    ? (ballsMoving ? "SHOT..." : (ballInHand ? $"BALL IN HAND ({secLeft}s)" : $"YOUR TURN ({secLeft}s)"))
                     : (group == BallGroup.None ? "OPEN" : (group == BallGroup.Solids ? "SOLIDS" : "STRIPES"));
+
+                Color statusColor = isActive
+                    ? (ballsMoving ? Color.FromArgb(110, 240, 120) : timerColor)
+                    : Color.LightSteelBlue;
 
                 if (leftAligned)
                 {
                     g.DrawString(pName, nameFont, Brushes.White, infoX + 8, 15);
-                    using (SolidBrush stBrush = new SolidBrush(isActive ? Color.FromArgb(110, 240, 120) : Color.LightSteelBlue))
+                    using (SolidBrush stBrush = new SolidBrush(statusColor))
                     {
                         StringFormat rightSf = new StringFormat { Alignment = StringAlignment.Far };
                         g.DrawString(statusText, tagFont, stBrush, new RectangleF(infoX, 17, barWidth - 8, 18), rightSf);
@@ -1038,7 +1108,7 @@ namespace Billiard
                 {
                     StringFormat rightSf = new StringFormat { Alignment = StringAlignment.Far };
                     g.DrawString(pName, nameFont, Brushes.White, new RectangleF(infoX, 15, barWidth - 8, 20), rightSf);
-                    using (SolidBrush stBrush = new SolidBrush(isActive ? Color.FromArgb(110, 240, 120) : Color.LightSteelBlue))
+                    using (SolidBrush stBrush = new SolidBrush(statusColor))
                         g.DrawString(statusText, tagFont, stBrush, infoX + 8, 17);
                 }
 
@@ -1080,6 +1150,129 @@ namespace Billiard
                         }
                     }
                 }
+            }
+        }
+
+        private Color GetTimerColor(float fraction)
+        {
+            if (fraction > 0.5f)
+            {
+                float t = (1f - fraction) * 2f;
+                int r = (int)(65 + (245 - 65) * t);
+                int g = (int)(225 + (205 - 225) * t);
+                int b = (int)(90 + (40 - 90) * t);
+                return Color.FromArgb(r, g, b);
+            }
+            else
+            {
+                float t = (0.5f - fraction) * 2f;
+                int r = (int)(245 + (235 - 245) * t);
+                int g = (int)(205 + (52 - 205) * t);
+                int b = (int)(40 + (52 - 40) * t);
+                return Color.FromArgb(r, g, b);
+            }
+        }
+
+        private void DrawAvatarTimerRing(Graphics g, RectangleF rect, float radius, float fraction, Color color, float thickness)
+        {
+            if (fraction <= 0.002f) return;
+
+            float d = radius * 2f;
+            float w = rect.Width - d;
+            float h = rect.Height - d;
+            float arcLen = (float)(Math.PI * radius * 0.5);
+
+            float[] segLens =
+            {
+                w * 0.5f,
+                arcLen,
+                h,
+                arcLen,
+                w,
+                arcLen,
+                h,
+                arcLen,
+                w * 0.5f
+            };
+
+            float totalLen = segLens.Sum();
+            float remaining = totalLen * Math.Min(1f, fraction);
+
+            using (GraphicsPath path = new GraphicsPath())
+            using (Pen pen = new Pen(color, thickness))
+            {
+                pen.StartCap = LineCap.Round;
+                pen.EndCap = LineCap.Round;
+
+                float midX = rect.X + rect.Width * 0.5f;
+
+                if (remaining > 0f)
+                {
+                    float len = Math.Min(remaining, segLens[0]);
+                    path.AddLine(midX, rect.Y, midX + len, rect.Y);
+                    remaining -= len;
+                }
+
+                if (remaining > 0f)
+                {
+                    float len = Math.Min(remaining, segLens[1]);
+                    float sweep = 90f * (len / segLens[1]);
+                    path.AddArc(rect.Right - d, rect.Y, d, d, 270f, sweep);
+                    remaining -= len;
+                }
+
+                if (remaining > 0f)
+                {
+                    float len = Math.Min(remaining, segLens[2]);
+                    path.AddLine(rect.Right, rect.Y + radius, rect.Right, rect.Y + radius + len);
+                    remaining -= len;
+                }
+
+                if (remaining > 0f)
+                {
+                    float len = Math.Min(remaining, segLens[3]);
+                    float sweep = 90f * (len / segLens[3]);
+                    path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0f, sweep);
+                    remaining -= len;
+                }
+
+                if (remaining > 0f)
+                {
+                    float len = Math.Min(remaining, segLens[4]);
+                    path.AddLine(rect.Right - radius, rect.Bottom, rect.Right - radius - len, rect.Bottom);
+                    remaining -= len;
+                }
+
+                if (remaining > 0f)
+                {
+                    float len = Math.Min(remaining, segLens[5]);
+                    float sweep = 90f * (len / segLens[5]);
+                    path.AddArc(rect.X, rect.Bottom - d, d, d, 90f, sweep);
+                    remaining -= len;
+                }
+
+                if (remaining > 0f)
+                {
+                    float len = Math.Min(remaining, segLens[6]);
+                    path.AddLine(rect.X, rect.Bottom - radius, rect.X, rect.Bottom - radius - len);
+                    remaining -= len;
+                }
+
+                if (remaining > 0f)
+                {
+                    float len = Math.Min(remaining, segLens[7]);
+                    float sweep = 90f * (len / segLens[7]);
+                    path.AddArc(rect.X, rect.Y, d, d, 180f, sweep);
+                    remaining -= len;
+                }
+
+                if (remaining > 0f)
+                {
+                    float len = Math.Min(remaining, segLens[8]);
+                    path.AddLine(rect.X + radius, rect.Y, rect.X + radius + len, rect.Y);
+                }
+
+                g.DrawPath(pen, path);
             }
         }
 
