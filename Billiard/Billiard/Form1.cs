@@ -9,6 +9,14 @@ namespace Billiard
 {
     public partial class Form1 : Form
     {
+        private enum GameState
+        {
+            MainMenu,
+            Rules,
+            Playing,
+            Paused
+        }
+
         private enum BallGroup
         {
             None,
@@ -32,6 +40,8 @@ namespace Billiard
             public int PocketOrder;
         }
 
+        private GameState currentState = GameState.MainMenu;
+
         private readonly List<Ball> balls = new List<Ball>();
         private readonly List<PointF> pockets = new List<PointF>();
         private readonly Timer gameTimer = new Timer();
@@ -42,12 +52,14 @@ namespace Billiard
         private float pocketRadius = 23f;
         private float ballRadius = 13.5f;
 
-        private PointF mousePos;
+        private Point lastMousePos;
         private float aimAngle = 0f;
+        private float targetAimAngle = 0f;
         private bool isPullingCue = false;
         private PointF pullStartPos;
         private float pullPower = 0f;
-        private const float MaxPullBackPixels = 180f;
+        private float targetPullPower = 0f;
+        private const float MaxPullBackPixels = 190f;
         private const float MaxShotSpeed = 26f;
 
         private int currentPlayer = 1;
@@ -65,19 +77,28 @@ namespace Billiard
         private Rectangle menuBtnRect = new Rectangle(24, 18, 44, 40);
         private Rectangle restartBtnRect = new Rectangle(1020, 18, 114, 40);
 
+        private Rectangle mainPlayBtnRect = new Rectangle(430, 290, 300, 54);
+        private Rectangle mainRulesBtnRect = new Rectangle(430, 362, 300, 54);
+        private Rectangle mainExitBtnRect = new Rectangle(430, 434, 300, 54);
+
+        private Rectangle rulesBackBtnRect = new Rectangle(455, 515, 250, 48);
+
+        private Rectangle pauseResumeBtnRect = new Rectangle(440, 310, 280, 50);
+        private Rectangle pauseToMenuBtnRect = new Rectangle(440, 378, 280, 50);
+
         public Form1()
         {
             InitializeComponent();
             this.DoubleBuffered = true;
+            this.KeyPreview = true;
             this.BackColor = Color.FromArgb(14, 21, 33);
-        }
+            this.ClientSize = new Size(1160, 680);
 
-        private void Form1_Load(object sender, EventArgs e)
-        {
+            currentState = GameState.MainMenu;
             SetupTable();
             ResetGame();
 
-            gameTimer.Interval = 16;
+            gameTimer.Interval = 15;
             gameTimer.Tick += GameLoop;
             gameTimer.Start();
 
@@ -85,7 +106,12 @@ namespace Billiard
             this.MouseMove += OnMouseMove;
             this.MouseUp += OnMouseUp;
             this.MouseWheel += OnMouseWheel;
+            this.KeyDown += OnKeyDown;
             this.Paint += OnPaint;
+        }
+
+        private void Form1_Load(object sender, EventArgs e)
+        {
         }
 
         private void SetupTable()
@@ -123,6 +149,9 @@ namespace Billiard
             gameOver = false;
             isPullingCue = false;
             pullPower = 0f;
+            targetPullPower = 0f;
+            aimAngle = 0f;
+            targetAimAngle = 0f;
             pocketCounter = 0;
             bannerTitle = "";
             bannerSubtitle = "";
@@ -188,7 +217,9 @@ namespace Billiard
 
         private void GameLoop(object sender, EventArgs e)
         {
-            if (gameOver) return;
+            if (currentState != GameState.Playing || gameOver) return;
+
+            bool needsRedraw = false;
 
             if (ballsMoving)
             {
@@ -212,8 +243,36 @@ namespace Billiard
                     EndTurn();
                 }
 
+                needsRedraw = true;
+            }
+            else if (!ballInHand)
+            {
+                float angleDiff = NormalizeAngle(targetAimAngle - aimAngle);
+                if (Math.Abs(angleDiff) > 0.00005f)
+                {
+                    aimAngle = NormalizeAngle(aimAngle + angleDiff * 0.28f);
+                    needsRedraw = true;
+                }
+
+                float powerDiff = targetPullPower - pullPower;
+                if (Math.Abs(powerDiff) > 0.0005f)
+                {
+                    pullPower += powerDiff * 0.35f;
+                    needsRedraw = true;
+                }
+            }
+
+            if (needsRedraw)
+            {
                 Invalidate();
             }
+        }
+
+        private float NormalizeAngle(float angle)
+        {
+            while (angle > (float)Math.PI) angle -= (float)(Math.PI * 2);
+            while (angle < -(float)Math.PI) angle += (float)(Math.PI * 2);
+            return angle;
         }
 
         private void MoveBalls(float dt)
@@ -357,14 +416,14 @@ namespace Billiard
 
                             if (remainingGroupBalls == 0 && !foulThisTurn)
                             {
-                                bannerTitle = $"PLAYER {currentPlayer} WINS!";
-                                bannerSubtitle = "8-Ball pocketed legally";
+                                bannerTitle = $"ИГРОК {currentPlayer} ПОБЕДИЛ!";
+                                bannerSubtitle = "8-й шар забит по правилам";
                             }
                             else
                             {
                                 int winner = currentPlayer == 1 ? 2 : 1;
-                                bannerTitle = $"PLAYER {winner} WINS!";
-                                bannerSubtitle = foulThisTurn ? "Scratch on 8-Ball" : "Early 8-Ball pocketed";
+                                bannerTitle = $"ИГРОК {winner} ПОБЕДИЛ!";
+                                bannerSubtitle = foulThisTurn ? "Фол на 8-м шаре" : "8-й шар забит раньше времени";
                             }
                         }
                         else
@@ -419,7 +478,7 @@ namespace Billiard
 
             validPotThisTurn = false;
             foulThisTurn = false;
-            UpdateAimAngle();
+            SnapAimToMouse();
         }
 
         private void PlaceCueBallDefault(Ball cue)
@@ -455,32 +514,117 @@ namespace Billiard
                 Math.Sqrt(Math.Pow(b.X - x, 2) + Math.Pow(b.Y - y, 2)) < r + b.Radius + 1f);
         }
 
-        private void UpdateAimAngle()
+        private void SnapAimToMouse()
         {
             Ball cue = balls.First(b => b.IsCue);
             if (cue.Pocketed) return;
-            float dx = mousePos.X - cue.X;
-            float dy = mousePos.Y - cue.Y;
+            float dx = lastMousePos.X - cue.X;
+            float dy = lastMousePos.Y - cue.Y;
             if (Math.Abs(dx) > 0.1f || Math.Abs(dy) > 0.1f)
             {
-                aimAngle = (float)Math.Atan2(dy, dx);
+                targetAimAngle = (float)Math.Atan2(dy, dx);
+                aimAngle = targetAimAngle;
+            }
+        }
+
+        private void OnKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Escape)
+            {
+                if (currentState == GameState.Playing)
+                {
+                    isPullingCue = false;
+                    targetPullPower = 0f;
+                    pullPower = 0f;
+                    currentState = GameState.Paused;
+                    Invalidate();
+                }
+                else if (currentState == GameState.Paused)
+                {
+                    currentState = GameState.Playing;
+                    Invalidate();
+                }
+                else if (currentState == GameState.Rules)
+                {
+                    currentState = GameState.MainMenu;
+                    Invalidate();
+                }
             }
         }
 
         private void OnMouseDown(object sender, MouseEventArgs e)
         {
+            lastMousePos = e.Location;
+
+            if (currentState == GameState.MainMenu)
+            {
+                if (e.Button != MouseButtons.Left) return;
+
+                if (mainPlayBtnRect.Contains(e.Location))
+                {
+                    ResetGame();
+                    currentState = GameState.Playing;
+                    Invalidate();
+                }
+                else if (mainRulesBtnRect.Contains(e.Location))
+                {
+                    currentState = GameState.Rules;
+                    Invalidate();
+                }
+                else if (mainExitBtnRect.Contains(e.Location))
+                {
+                    Application.Exit();
+                }
+                return;
+            }
+
+            if (currentState == GameState.Rules)
+            {
+                if (e.Button == MouseButtons.Left && rulesBackBtnRect.Contains(e.Location))
+                {
+                    currentState = GameState.MainMenu;
+                    Invalidate();
+                }
+                return;
+            }
+
+            if (currentState == GameState.Paused)
+            {
+                if (e.Button != MouseButtons.Left) return;
+
+                if (pauseResumeBtnRect.Contains(e.Location) || menuBtnRect.Contains(e.Location))
+                {
+                    currentState = GameState.Playing;
+                    Invalidate();
+                }
+                else if (pauseToMenuBtnRect.Contains(e.Location))
+                {
+                    currentState = GameState.MainMenu;
+                    Invalidate();
+                }
+                return;
+            }
+
             if (e.Button == MouseButtons.Right && isPullingCue)
             {
                 isPullingCue = false;
-                pullPower = 0f;
-                UpdateAimAngle();
-                Invalidate();
+                targetPullPower = 0f;
                 return;
             }
 
             if (e.Button != MouseButtons.Left) return;
 
-            if (restartBtnRect.Contains(e.Location) || menuBtnRect.Contains(e.Location))
+            if (menuBtnRect.Contains(e.Location))
+            {
+                isPullingCue = false;
+                targetPullPower = 0f;
+                pullPower = 0f;
+                currentState = GameState.Paused;
+                Invalidate();
+                return;
+            }
+
+            if (restartBtnRect.Contains(e.Location))
             {
                 ResetGame();
                 return;
@@ -494,7 +638,7 @@ namespace Billiard
                 if (IsValidCuePosition(cue.X, cue.Y, cue.Radius))
                 {
                     ballInHand = false;
-                    UpdateAimAngle();
+                    SnapAimToMouse();
                     Invalidate();
                 }
                 return;
@@ -502,13 +646,19 @@ namespace Billiard
 
             isPullingCue = true;
             pullStartPos = e.Location;
+            targetPullPower = 0f;
             pullPower = 0f;
-            Invalidate();
         }
 
         private void OnMouseMove(object sender, MouseEventArgs e)
         {
-            mousePos = e.Location;
+            lastMousePos = e.Location;
+
+            if (currentState != GameState.Playing)
+            {
+                Invalidate();
+                return;
+            }
 
             if (ballInHand && !ballsMoving && !gameOver)
             {
@@ -536,25 +686,43 @@ namespace Billiard
 
                 float pullProjection = dragX * backDirX + dragY * backDirY;
                 float clampedPull = Math.Max(0f, Math.Min(MaxPullBackPixels, pullProjection));
-                pullPower = clampedPull / MaxPullBackPixels;
-                Invalidate();
+                targetPullPower = clampedPull / MaxPullBackPixels;
             }
             else
             {
-                UpdateAimAngle();
-                Invalidate();
+                Ball cue = balls.First(b => b.IsCue);
+                if (!cue.Pocketed)
+                {
+                    float dx = e.X - cue.X;
+                    float dy = e.Y - cue.Y;
+                    if (dx * dx + dy * dy > 4f)
+                    {
+                        float newAngle = (float)Math.Atan2(dy, dx);
+                        if ((Control.ModifierKeys & Keys.Shift) == Keys.Shift)
+                        {
+                            float delta = NormalizeAngle(newAngle - targetAimAngle);
+                            targetAimAngle = NormalizeAngle(targetAimAngle + delta * 0.18f);
+                        }
+                        else
+                        {
+                            targetAimAngle = newAngle;
+                        }
+                    }
+                }
             }
         }
 
         private void OnMouseUp(object sender, MouseEventArgs e)
         {
+            if (currentState != GameState.Playing) return;
             if (e.Button != MouseButtons.Left || !isPullingCue) return;
 
             isPullingCue = false;
+            float finalPower = targetPullPower;
 
-            if (pullPower > 0.04f)
+            if (finalPower > 0.04f)
             {
-                float speed = pullPower * MaxShotSpeed;
+                float speed = finalPower * MaxShotSpeed;
                 Ball cue = balls.First(b => b.IsCue);
 
                 cue.Vx = (float)Math.Cos(aimAngle) * speed;
@@ -565,15 +733,16 @@ namespace Billiard
                 foulThisTurn = false;
             }
 
+            targetPullPower = 0f;
             pullPower = 0f;
             Invalidate();
         }
 
         private void OnMouseWheel(object sender, MouseEventArgs e)
         {
-            if (ballsMoving || gameOver || ballInHand || isPullingCue) return;
-            aimAngle += e.Delta > 0 ? -0.012f : 0.012f;
-            Invalidate();
+            if (currentState != GameState.Playing || ballsMoving || gameOver || ballInHand || isPullingCue) return;
+            float step = (Control.ModifierKeys & Keys.Shift) == Keys.Shift ? 0.0012f : 0.0045f;
+            targetAimAngle = NormalizeAngle(targetAimAngle + (e.Delta > 0 ? -step : step));
         }
 
         private void OnPaint(object sender, PaintEventArgs e)
@@ -583,12 +752,28 @@ namespace Billiard
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
             DrawBackground(g);
+
+            if (currentState == GameState.MainMenu)
+            {
+                DrawTable(g);
+                DrawBalls(g);
+                DrawMainMenuOverlay(g);
+                return;
+            }
+
+            if (currentState == GameState.Rules)
+            {
+                DrawTable(g);
+                DrawRulesOverlay(g);
+                return;
+            }
+
             DrawTopHUD(g);
             DrawBallReturnTrack(g);
             DrawTable(g);
             DrawBalls(g);
 
-            if (!ballsMoving && !gameOver)
+            if (!ballsMoving && !gameOver && currentState == GameState.Playing)
             {
                 if (ballInHand)
                     DrawBallInHandRing(g);
@@ -599,6 +784,145 @@ namespace Billiard
             if (gameOver)
             {
                 DrawGameOverBanner(g);
+            }
+
+            if (currentState == GameState.Paused)
+            {
+                DrawPauseOverlay(g);
+            }
+        }
+
+        private void DrawMainMenuOverlay(Graphics g)
+        {
+            using (SolidBrush dimBrush = new SolidBrush(Color.FromArgb(185, 10, 16, 28)))
+                g.FillRectangle(dimBrush, this.ClientRectangle);
+
+            Rectangle card = new Rectangle(370, 130, 420, 405);
+            using (GraphicsPath cardPath = CreateRoundedRect(card, 22))
+            using (LinearGradientBrush cardBg = new LinearGradientBrush(card, Color.FromArgb(245, 22, 34, 54), Color.FromArgb(245, 14, 22, 36), LinearGradientMode.Vertical))
+            using (Pen cardBorder = new Pen(Color.FromArgb(235, 188, 62), 2.5f))
+            {
+                g.FillPath(cardBg, cardPath);
+                g.DrawPath(cardBorder, cardPath);
+            }
+
+            using (SolidBrush eightCircle = new SolidBrush(Color.FromArgb(22, 24, 30)))
+            using (Pen eightRim = new Pen(Color.Gold, 2.5f))
+            using (Font eightFont = new Font("Segoe UI", 16, FontStyle.Bold))
+            {
+                Rectangle badge = new Rectangle(553, 152, 54, 54);
+                g.FillEllipse(eightCircle, badge);
+                g.DrawEllipse(eightRim, badge);
+                Rectangle innerWhite = new Rectangle(566, 165, 28, 28);
+                g.FillEllipse(Brushes.White, innerWhite);
+                StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                g.DrawString("8", eightFont, Brushes.Black, innerWhite, sf);
+            }
+
+            using (Font titleFont = new Font("Segoe UI", 22, FontStyle.Bold))
+            using (Font subFont = new Font("Segoe UI", 9.5f, FontStyle.Regular))
+            {
+                StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                g.DrawString("8 BALL POOL", titleFont, Brushes.White, new RectangleF(card.X, 212, card.Width, 38), sf);
+                g.DrawString("DESKTOP EDITION", subFont, Brushes.Gold, new RectangleF(card.X, 248, card.Width, 22), sf);
+            }
+
+            DrawMenuButton(g, mainPlayBtnRect, "ИГРАТЬ ВДВОЕМ", Color.FromArgb(46, 178, 76), Color.FromArgb(28, 126, 48), mainPlayBtnRect.Contains(lastMousePos));
+            DrawMenuButton(g, mainRulesBtnRect, "ПРАВИЛА", Color.FromArgb(42, 120, 208), Color.FromArgb(26, 78, 148), mainRulesBtnRect.Contains(lastMousePos));
+            DrawMenuButton(g, mainExitBtnRect, "ВЫХОД", Color.FromArgb(185, 52, 52), Color.FromArgb(130, 32, 32), mainExitBtnRect.Contains(lastMousePos));
+        }
+
+        private void DrawRulesOverlay(Graphics g)
+        {
+            using (SolidBrush dimBrush = new SolidBrush(Color.FromArgb(195, 10, 16, 28)))
+                g.FillRectangle(dimBrush, this.ClientRectangle);
+
+            Rectangle card = new Rectangle(240, 95, 680, 495);
+            using (GraphicsPath cardPath = CreateRoundedRect(card, 20))
+            using (LinearGradientBrush cardBg = new LinearGradientBrush(card, Color.FromArgb(245, 22, 34, 54), Color.FromArgb(245, 14, 22, 36), LinearGradientMode.Vertical))
+            using (Pen cardBorder = new Pen(Color.FromArgb(115, 175, 245), 2f))
+            {
+                g.FillPath(cardBg, cardPath);
+                g.DrawPath(cardBorder, cardPath);
+            }
+
+            using (Font headerFont = new Font("Segoe UI", 18, FontStyle.Bold))
+            using (Font secFont = new Font("Segoe UI", 11, FontStyle.Bold))
+            using (Font bodyFont = new Font("Segoe UI", 9.8f, FontStyle.Regular))
+            {
+                StringFormat sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                g.DrawString("ПРАВИЛА И УПРАВЛЕНИЕ", headerFont, Brushes.Gold, new RectangleF(card.X, card.Y + 18, card.Width, 38), sfCenter);
+
+                float lx = card.X + 38;
+                float y = card.Y + 72;
+
+                g.DrawString("Правила игры (8-Ball):", secFont, Brushes.LightSkyBlue, lx, y);
+                y += 28;
+                g.DrawString("• Два игрока ходят по очереди. Первый забитый шар закрепляет группу:", bodyFont, Brushes.WhiteSmoke, lx, y);
+                y += 22;
+                g.DrawString("  Сплошные (1–7) или Полосатые (9–15).", bodyFont, Brushes.WhiteSmoke, lx, y);
+                y += 26;
+                g.DrawString("• Если игрок забил свой шар — ход остается за ним.", bodyFont, Brushes.WhiteSmoke, lx, y);
+                y += 26;
+                g.DrawString("• Забитие белого битка — фол: соперник ставит биток в любое место стола.", bodyFont, Brushes.WhiteSmoke, lx, y);
+                y += 26;
+                g.DrawString("• Черный 8-й шар забивается только после очистки всей своей группы.", bodyFont, Brushes.WhiteSmoke, lx, y);
+                y += 22;
+                g.DrawString("  Преждевременное забитие 8-го шара приводит к поражению.", bodyFont, Brushes.WhiteSmoke, lx, y);
+
+                y += 38;
+                g.DrawString("Управление на ПК:", secFont, Brushes.LightSkyBlue, lx, y);
+                y += 28;
+                g.DrawString("• Движение мыши — плавное наведение кия (Колесико / Shift — точная доводка).", bodyFont, Brushes.WhiteSmoke, lx, y);
+                y += 24;
+                g.DrawString("• Зажать ЛКМ и потянуть назад — выбор силы удара, отпустить — удар.", bodyFont, Brushes.WhiteSmoke, lx, y);
+                y += 24;
+                g.DrawString("• ПКМ во время оттяжки — отмена удара. Esc или кнопка меню — пауза.", bodyFont, Brushes.WhiteSmoke, lx, y);
+            }
+
+            DrawMenuButton(g, rulesBackBtnRect, "НАЗАД В МЕНЮ", Color.FromArgb(46, 178, 76), Color.FromArgb(28, 126, 48), rulesBackBtnRect.Contains(lastMousePos));
+        }
+
+        private void DrawPauseOverlay(Graphics g)
+        {
+            using (SolidBrush dimBrush = new SolidBrush(Color.FromArgb(175, 8, 12, 22)))
+                g.FillRectangle(dimBrush, this.ClientRectangle);
+
+            Rectangle card = new Rectangle(390, 210, 380, 255);
+            using (GraphicsPath cardPath = CreateRoundedRect(card, 18))
+            using (LinearGradientBrush cardBg = new LinearGradientBrush(card, Color.FromArgb(245, 22, 34, 54), Color.FromArgb(245, 14, 22, 36), LinearGradientMode.Vertical))
+            using (Pen cardBorder = new Pen(Color.FromArgb(235, 188, 62), 2.2f))
+            {
+                g.FillPath(cardBg, cardPath);
+                g.DrawPath(cardBorder, cardPath);
+            }
+
+            using (Font titleFont = new Font("Segoe UI", 18, FontStyle.Bold))
+            using (Font subFont = new Font("Segoe UI", 9.5f, FontStyle.Regular))
+            {
+                StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                g.DrawString("ПАУЗА", titleFont, Brushes.White, new RectangleF(card.X, card.Y + 22, card.Width, 36), sf);
+                g.DrawString("Игра приостановлена", subFont, Brushes.LightSteelBlue, new RectangleF(card.X, card.Y + 58, card.Width, 22), sf);
+            }
+
+            DrawMenuButton(g, pauseResumeBtnRect, "ПРОДОЛЖИТЬ", Color.FromArgb(46, 178, 76), Color.FromArgb(28, 126, 48), pauseResumeBtnRect.Contains(lastMousePos));
+            DrawMenuButton(g, pauseToMenuBtnRect, "ВЫЙТИ В МЕНЮ", Color.FromArgb(185, 52, 52), Color.FromArgb(130, 32, 32), pauseToMenuBtnRect.Contains(lastMousePos));
+        }
+
+        private void DrawMenuButton(Graphics g, Rectangle rect, string text, Color topColor, Color bottomColor, bool hovered)
+        {
+            Color c1 = hovered ? ControlPaint.Light(topColor, 0.15f) : topColor;
+            Color c2 = hovered ? ControlPaint.Light(bottomColor, 0.15f) : bottomColor;
+
+            using (GraphicsPath path = CreateRoundedRect(rect, 12))
+            using (LinearGradientBrush bg = new LinearGradientBrush(rect, c1, c2, LinearGradientMode.Vertical))
+            using (Pen border = new Pen(hovered ? Color.White : Color.FromArgb(140, 255, 255, 255), hovered ? 2f : 1.2f))
+            using (Font font = new Font("Segoe UI", 11f, FontStyle.Bold))
+            {
+                g.FillPath(bg, path);
+                g.DrawPath(border, path);
+                StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                g.DrawString(text, font, Brushes.White, rect, sf);
             }
         }
 
@@ -1193,7 +1517,7 @@ namespace Billiard
                 StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                 g.DrawString(bannerTitle, winFont, Brushes.Gold, new RectangleF(bannerRect.X, bannerRect.Y + 14, bannerRect.Width, 40), sf);
                 g.DrawString(bannerSubtitle, subFont, Brushes.WhiteSmoke, new RectangleF(bannerRect.X, bannerRect.Y + 54, bannerRect.Width, 24), sf);
-                g.DrawString("Click NEW MATCH to play again", subFont, Brushes.LightSteelBlue, new RectangleF(bannerRect.X, bannerRect.Y + 80, bannerRect.Width, 24), sf);
+                g.DrawString("Нажмите NEW MATCH или кнопку меню", subFont, Brushes.LightSteelBlue, new RectangleF(bannerRect.X, bannerRect.Y + 80, bannerRect.Width, 24), sf);
             }
         }
 
