@@ -30,7 +30,7 @@ namespace Billiard
 
         // Sexani, dashti ev gnderi chaper@
         private RectangleF tableOuter, tableFelt, ballTrackRect;
-        private float pocketRadius = 23f, ballRadius = 13.5f;
+        private float pocketRadius = 21f, pocketDrawRadius = 24f, ballRadius = 13.5f;
 
         // Nshan brnelu ev harvaci uj@ hashvelu popoxakanner@
         private Point lastMousePos;
@@ -119,20 +119,22 @@ namespace Billiard
         {
             // Sexani artaqin, nerqin dashti ev gnderi gci chaper@
             tableOuter = new RectangleF(85, 96, 945, 535);
-            float cushion = 38f;
-            tableFelt = new RectangleF(tableOuter.X + cushion, tableOuter.Y + cushion, tableOuter.Width - cushion * 2, tableOuter.Height - cushion * 2);
+            float rail = 42f;
+            tableFelt = new RectangleF(tableOuter.X + rail, tableOuter.Y + rail, tableOuter.Width - rail * 2, tableOuter.Height - rail * 2);
             ballTrackRect = new RectangleF(1055, 165, 42, 466);
 
-            // 6 luzeri texer@
+            // 6 luzeri irakan texer@՝ bortikneri ev ankyunneri mej, och te dashti vra
             pockets.Clear();
+            float cornerOff = 4f;
+            float sideOff = 17f;
             pockets.AddRange(new[]
             {
-                new PointF(tableFelt.Left + 3, tableFelt.Top + 3),
-                new PointF(tableFelt.Left + tableFelt.Width / 2f, tableFelt.Top - 5),
-                new PointF(tableFelt.Right - 3, tableFelt.Top + 3),
-                new PointF(tableFelt.Left + 3, tableFelt.Bottom - 3),
-                new PointF(tableFelt.Left + tableFelt.Width / 2f, tableFelt.Bottom + 5),
-                new PointF(tableFelt.Right - 3, tableFelt.Bottom - 3)
+                new PointF(tableFelt.Left - cornerOff, tableFelt.Top - cornerOff),
+                new PointF(tableFelt.Left + tableFelt.Width / 2f, tableFelt.Top - sideOff),
+                new PointF(tableFelt.Right + cornerOff, tableFelt.Top - cornerOff),
+                new PointF(tableFelt.Left - cornerOff, tableFelt.Bottom + cornerOff),
+                new PointF(tableFelt.Left + tableFelt.Width / 2f, tableFelt.Bottom + sideOff),
+                new PointF(tableFelt.Right + cornerOff, tableFelt.Bottom + cornerOff)
             });
         }
 
@@ -209,9 +211,9 @@ namespace Billiard
                 for (int step = 0; step < 6; step++)
                 {
                     foreach (var b in balls) if (!b.Pocketed) { b.X += b.Vx * dt; b.Y += b.Vy * dt; }
+                    CheckPockets();
                     ResolveWallCollisions();
                     ResolveBallCollisions();
-                    CheckPockets();
                 }
 
                 // Shpman uji kirarum ev stugum՝ ardyoq bolor gnder@ kangnel en
@@ -278,13 +280,25 @@ namespace Billiard
             }
         }
 
+        private bool IsNearPocketMouth(float x, float y)
+        {
+            // Stugum e՝ ardyoq gund@ gtnvum e luzi bac masi mot, vor bortik@ chandradardzni nran
+            foreach (var p in pockets)
+            {
+                float dx = x - p.X, dy = y - p.Y;
+                if (dx * dx + dy * dy < (pocketDrawRadius + 10f) * (pocketDrawRadius + 10f))
+                    return true;
+            }
+            return false;
+        }
+
         private void ResolveWallCollisions()
         {
-            // Sexani pateric gnderi andradardzum@
+            // Sexani pateric gnderi andradardzum@ (bac toxnelov luzeri beranner@)
             const float r = 0.85f;
             foreach (var b in balls)
             {
-                if (b.Pocketed) continue;
+                if (b.Pocketed || IsNearPocketMouth(b.X, b.Y)) continue;
                 if (b.X - b.Radius < tableFelt.Left) { b.X = tableFelt.Left + b.Radius; b.Vx = -b.Vx * r; }
                 else if (b.X + b.Radius > tableFelt.Right) { b.X = tableFelt.Right - b.Radius; b.Vx = -b.Vx * r; }
                 if (b.Y - b.Radius < tableFelt.Top) { b.Y = tableFelt.Top + b.Radius; b.Vy = -b.Vy * r; }
@@ -333,7 +347,7 @@ namespace Billiard
                 foreach (var p in pockets)
                 {
                     float dx = b.X - p.X, dy = b.Y - p.Y;
-                    if (Math.Sqrt(dx * dx + dy * dy) >= pocketRadius) continue;
+                    if (Math.Sqrt(dx * dx + dy * dy) >= pocketRadius + 6f) continue;
 
                     b.Pocketed = true;
                     b.PocketOrder = ++pocketCounter;
@@ -851,38 +865,52 @@ namespace Billiard
 
         private void DrawTable(Graphics g)
         {
-            // Sexani stver@, payte shrjanak@, ankyunneri metal@ ev kapuyt ktor@
+            // Sexani stver@, payte shrjanak@, bortikner@, ktor@ ev luzer@
             using (var sp = CreateRoundedRect(new RectangleF(tableOuter.X + 6, tableOuter.Y + 12, tableOuter.Width, tableOuter.Height), 30))
             using (var sb = new SolidBrush(Color.FromArgb(145, 0, 0, 0))) g.FillPath(sb, sp);
 
             using (var op = CreateRoundedRect(tableOuter, 28))
-            using (var wb = new LinearGradientBrush(tableOuter, Color.FromArgb(148, 48, 34), Color.FromArgb(88, 24, 16), LinearGradientMode.Vertical))
-            using (var or = new Pen(Color.FromArgb(52, 16, 12), 2.5f)) { g.FillPath(wb, op); g.DrawPath(or, op); }
+            using (var wb = new LinearGradientBrush(tableOuter, Color.FromArgb(138, 52, 34), Color.FromArgb(78, 22, 14), LinearGradientMode.Vertical))
+            using (var or = new Pen(Color.FromArgb(46, 14, 10), 2.5f)) { g.FillPath(wb, op); g.DrawPath(or, op); }
 
-            // Sexani 4 ankyunneri metalayin ktorner@
-            float sz = 44f;
-            using (var mb = new LinearGradientBrush(new RectangleF(0, 0, sz, sz), Color.FromArgb(92, 98, 110), Color.FromArgb(46, 50, 58), LinearGradientMode.ForwardDiagonal))
-            using (var mr = new Pen(Color.FromArgb(28, 30, 36), 1.5f))
+            // Sexani 4 ankyunneri ev kentroni metalayin amracumner@
+            float sz = 48f;
+            using (var mb = new LinearGradientBrush(new RectangleF(0, 0, sz, sz), Color.FromArgb(98, 104, 118), Color.FromArgb(44, 48, 56), LinearGradientMode.ForwardDiagonal))
+            using (var mr = new Pen(Color.FromArgb(24, 26, 32), 1.5f))
+            {
                 foreach (var c in new[] { new PointF(tableOuter.Left, tableOuter.Top), new PointF(tableOuter.Right - sz, tableOuter.Top), new PointF(tableOuter.Left, tableOuter.Bottom - sz), new PointF(tableOuter.Right - sz, tableOuter.Bottom - sz) })
-                    using (var p = CreateRoundedRect(new RectangleF(c.X, c.Y, sz, sz), 18)) { g.FillPath(mb, p); g.DrawPath(mr, p); }
+                    using (var p = CreateRoundedRect(new RectangleF(c.X, c.Y, sz, sz), 20)) { g.FillPath(mb, p); g.DrawPath(mr, p); }
+
+                float midX = tableFelt.Left + tableFelt.Width / 2f;
+                using (var pt = CreateRoundedRect(new RectangleF(midX - 30, tableOuter.Top, 60, 26), 10)) { g.FillPath(mb, pt); g.DrawPath(mr, pt); }
+                using (var pb = CreateRoundedRect(new RectangleF(midX - 30, tableOuter.Bottom - 26, 60, 26), 10)) { g.FillPath(mb, pb); g.DrawPath(mr, pb); }
+            }
 
             // Bortikneri vra spitak keter@
             using (var mk = new SolidBrush(Color.FromArgb(225, 215, 195)))
             {
-                for (int i = 1; i <= 7; i++) if (i != 4) { float x = tableFelt.Left + tableFelt.Width / 8f * i; g.FillEllipse(mk, x - 2.5f, tableOuter.Top + 11.5f, 5f, 5f); g.FillEllipse(mk, x - 2.5f, tableOuter.Bottom - 16.5f, 5f, 5f); }
-                for (int i = 1; i <= 3; i++) { float y = tableFelt.Top + tableFelt.Height / 4f * i; g.FillEllipse(mk, tableOuter.Left + 11.5f, y - 2.5f, 5f, 5f); g.FillEllipse(mk, tableOuter.Right - 16.5f, y - 2.5f, 5f, 5f); }
+                for (int i = 1; i <= 7; i++) if (i != 4) { float x = tableFelt.Left + tableFelt.Width / 8f * i; g.FillEllipse(mk, x - 2.5f, tableOuter.Top + 12f, 5f, 5f); g.FillEllipse(mk, x - 2.5f, tableOuter.Bottom - 17f, 5f, 5f); }
+                for (int i = 1; i <= 3; i++) { float y = tableFelt.Top + tableFelt.Height / 4f * i; g.FillEllipse(mk, tableOuter.Left + 12f, y - 2.5f, 5f, 5f); g.FillEllipse(mk, tableOuter.Right - 17f, y - 2.5f, 5f, 5f); }
             }
 
-            // Nerqin kapuyt ktor@, gcer@ ev 6 luzer@
-            using (var cb = new SolidBrush(Color.FromArgb(18, 76, 134))) g.FillRectangle(cb, tableFelt.X - 9, tableFelt.Y - 9, tableFelt.Width + 18, tableFelt.Height + 18);
+            // Nerqin kapuyt bortikner@ ev ktor@
+            using (var cb = new SolidBrush(Color.FromArgb(16, 68, 122))) g.FillRectangle(cb, tableFelt.X - 11, tableFelt.Y - 11, tableFelt.Width + 22, tableFelt.Height + 22);
             using (var fp = new GraphicsPath()) { fp.AddRectangle(tableFelt); using (var pgb = new PathGradientBrush(fp) { CenterColor = Color.FromArgb(46, 152, 212), SurroundColors = new[] { Color.FromArgb(24, 98, 152) } }) g.FillRectangle(pgb, tableFelt); }
             using (var ish = new Pen(Color.FromArgb(115, 8, 34, 62), 6f)) g.DrawRectangle(ish, tableFelt.X + 2, tableFelt.Y + 2, tableFelt.Width - 4, tableFelt.Height - 4);
             using (var lp = new Pen(Color.FromArgb(65, 255, 255, 255), 1.4f)) g.DrawLine(lp, tableFelt.Left + tableFelt.Width * 0.25f, tableFelt.Top, tableFelt.Left + tableFelt.Width * 0.25f, tableFelt.Bottom);
             using (var spb = new SolidBrush(Color.FromArgb(95, 255, 255, 255))) g.FillEllipse(spb, tableFelt.Left + tableFelt.Width * 0.72f - 3f, tableFelt.Top + tableFelt.Height * 0.5f - 3f, 6f, 6f);
 
-            using (var ph = new SolidBrush(Color.FromArgb(10, 12, 16)))
-            using (var pr = new Pen(Color.FromArgb(42, 46, 54), 2.5f))
-                foreach (var p in pockets) { g.FillEllipse(ph, p.X - pocketRadius, p.Y - pocketRadius, pocketRadius * 2, pocketRadius * 2); g.DrawEllipse(pr, p.X - pocketRadius, p.Y - pocketRadius, pocketRadius * 2, pocketRadius * 2); }
+            // Luzeri nkarum@՝ xore sev ancyalov ev nerqin stverov
+            using (var outerRim = new SolidBrush(Color.FromArgb(30, 32, 38)))
+            using (var holeBrush = new SolidBrush(Color.FromArgb(6, 8, 12)))
+            using (var rimPen = new Pen(Color.FromArgb(64, 70, 82), 1.8f))
+                foreach (var p in pockets)
+                {
+                    float r = pocketDrawRadius;
+                    g.FillEllipse(outerRim, p.X - r - 3, p.Y - r - 3, (r + 3) * 2, (r + 3) * 2);
+                    g.FillEllipse(holeBrush, p.X - r, p.Y - r, r * 2, r * 2);
+                    g.DrawEllipse(rimPen, p.X - r, p.Y - r, r * 2, r * 2);
+                }
         }
 
         private void DrawBalls(Graphics g)

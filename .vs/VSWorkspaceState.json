@@ -1,7 +1,9 @@
 {
   "ExpandedNodes": [
-    ""
+    "",
+    "\\Billiard",
+    "\\Billiard\\Billiard"
   ],
-  "SelectedNode": "\\Billiard.sln",
+  "SelectedNode": "\\Billiard\\Billiard\\Form1.cs",
   "PreviewInSolutionExplorer": false
 }
