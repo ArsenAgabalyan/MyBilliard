@@ -9,6 +9,7 @@ namespace Billiard
 {
     public partial class Form1 : Form
     {
+        // Xaxi vichakner@: glxavor menyu, kanonner, xax, pauza
         private enum GameState
         {
             MainMenu,
@@ -17,6 +18,7 @@ namespace Billiard
             Paused
         }
 
+        // Xaxacoxneri gnderi xmber@
         private enum BallGroup
         {
             None,
@@ -24,6 +26,7 @@ namespace Billiard
             Stripes
         }
 
+        // Gndi tvyalner@ pahox nerqin das@
         private class Ball
         {
             public int Number;
@@ -46,12 +49,14 @@ namespace Billiard
         private readonly List<PointF> pockets = new List<PointF>();
         private readonly Timer gameTimer = new Timer();
 
+        // Sexani ev gnderi chaper@
         private RectangleF tableOuter;
         private RectangleF tableFelt;
         private RectangleF ballTrackRect;
         private float pocketRadius = 23f;
         private float ballRadius = 13.5f;
 
+        // Nshan brnelu ev harvaci uj@ hashvelu popoxakanner@
         private Point lastMousePos;
         private float aimAngle = 0f;
         private float targetAimAngle = 0f;
@@ -62,10 +67,12 @@ namespace Billiard
         private const float MaxPullBackPixels = 190f;
         private const float MaxShotSpeed = 26f;
 
+        // Yuraqanchyur qayli 30 vayrkyan taymer@
         private const float MaxTurnSeconds = 30f;
         private float turnTimeRemaining = MaxTurnSeconds;
         private DateTime lastTickTime = DateTime.Now;
 
+        // Xaxi @ntacqi himnakan popoxakanner@
         private int currentPlayer = 1;
         private BallGroup player1Group = BallGroup.None;
         private BallGroup player2Group = BallGroup.None;
@@ -78,17 +85,22 @@ namespace Billiard
         private string bannerTitle = "";
         private string bannerSubtitle = "";
 
+        // Patuhani chaper@ menyui ev xaxi hamar
+        private readonly Size menuClientSize = new Size(520, 480);
+        private readonly Size gameClientSize = new Size(1160, 680);
+
+        // Glxavor menyui ev kanonneri kochakner@ (520x480 patuhani hamar)
+        private Rectangle mainPlayBtnRect = new Rectangle(110, 215, 300, 54);
+        private Rectangle mainRulesBtnRect = new Rectangle(110, 285, 300, 54);
+        private Rectangle mainExitBtnRect = new Rectangle(110, 355, 300, 54);
+        private Rectangle rulesBackBtnRect = new Rectangle(135, 395, 250, 48);
+
+        // Xaxi verevi paneli ev pauzayi kochakner@ (1160x680 patuhani hamar)
         private Rectangle menuBtnRect = new Rectangle(24, 18, 44, 40);
         private Rectangle restartBtnRect = new Rectangle(1020, 18, 114, 40);
-
-        private Rectangle mainPlayBtnRect = new Rectangle(430, 290, 300, 54);
-        private Rectangle mainRulesBtnRect = new Rectangle(430, 362, 300, 54);
-        private Rectangle mainExitBtnRect = new Rectangle(430, 434, 300, 54);
-
-        private Rectangle rulesBackBtnRect = new Rectangle(455, 515, 250, 48);
-
-        private Rectangle pauseResumeBtnRect = new Rectangle(440, 310, 280, 50);
-        private Rectangle pauseToMenuBtnRect = new Rectangle(440, 378, 280, 50);
+        private Rectangle pauseResumeBtnRect = new Rectangle(440, 290, 280, 48);
+        private Rectangle pauseRestartBtnRect = new Rectangle(440, 352, 280, 48);
+        private Rectangle pauseToMenuBtnRect = new Rectangle(440, 414, 280, 48);
 
         public Form1()
         {
@@ -96,12 +108,15 @@ namespace Billiard
             this.DoubleBuffered = true;
             this.KeyPreview = true;
             this.BackColor = Color.FromArgb(14, 21, 33);
-            this.ClientSize = new Size(1160, 680);
+            this.FormBorderStyle = FormBorderStyle.FixedSingle;
+            this.MaximizeBox = false;
+            this.StartPosition = FormStartPosition.CenterScreen;
 
-            currentState = GameState.MainMenu;
             SetupTable();
             ResetGame();
+            SwitchToMenuMode();
 
+            // Xaxi cikl@ gortsum e amen 15 milivayrkyan@ mek
             lastTickTime = DateTime.Now;
             gameTimer.Interval = 15;
             gameTimer.Tick += GameLoop;
@@ -119,8 +134,33 @@ namespace Billiard
         {
         }
 
+        private void SwitchToMenuMode()
+        {
+            // Ancum e poqr menyu rejimin (sexan@ chi cuyc trvum)
+            currentState = GameState.MainMenu;
+            isPullingCue = false;
+            pullPower = 0f;
+            targetPullPower = 0f;
+            this.Text = "8 Ball Pool - Menu";
+            this.ClientSize = menuClientSize;
+            this.CenterToScreen();
+            Invalidate();
+        }
+
+        private void SwitchToGameMode()
+        {
+            // Ancum e mec xaxi rejimin ev sksum e nor xax
+            this.Text = "8 Ball Pool - Game";
+            this.ClientSize = gameClientSize;
+            this.CenterToScreen();
+            ResetGame();
+            currentState = GameState.Playing;
+            Invalidate();
+        }
+
         private void SetupTable()
         {
+            // Sexani artaqin ev nerqin dashti chaper@
             tableOuter = new RectangleF(85, 96, 945, 535);
             float cushion = 38f;
             tableFelt = new RectangleF(
@@ -130,8 +170,10 @@ namespace Billiard
                 tableOuter.Height - cushion * 2
             );
 
+            // Xpac gnderi veradardzi gci chaper@
             ballTrackRect = new RectangleF(1055, 165, 42, 466);
 
+            // 6 luzeri texer@
             pockets.Clear();
             pockets.Add(new PointF(tableFelt.Left + 3, tableFelt.Top + 3));
             pockets.Add(new PointF(tableFelt.Left + tableFelt.Width / 2f, tableFelt.Top - 5));
@@ -143,6 +185,7 @@ namespace Billiard
 
         private void ResetGame()
         {
+            // Amen inch berum e skzbnakan vichakin nor xaxi hamar
             balls.Clear();
             currentPlayer = 1;
             player1Group = BallGroup.None;
@@ -163,6 +206,7 @@ namespace Billiard
             turnTimeRemaining = MaxTurnSeconds;
             lastTickTime = DateTime.Now;
 
+            // Spitak gndi (bitoki) skzbnakan dirq@
             float cueX = tableFelt.Left + tableFelt.Width * 0.25f;
             float cueY = tableFelt.Top + tableFelt.Height * 0.5f;
 
@@ -187,6 +231,7 @@ namespace Billiard
                 Color.FromArgb(148, 28, 42)
             };
 
+            // 15 gnderi dasavorutyun@ erankyunov
             List<int> rackNumbers = new List<int> { 1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15 };
             float startX = tableFelt.Left + tableFelt.Width * 0.72f;
             float startY = tableFelt.Top + tableFelt.Height * 0.5f;
@@ -224,6 +269,7 @@ namespace Billiard
 
         private void GameLoop(object sender, EventArgs e)
         {
+            // Hashvum e ancac jamanak@ taymeri hamar
             DateTime now = DateTime.Now;
             float elapsedSeconds = (float)(now - lastTickTime).TotalSeconds;
             lastTickTime = now;
@@ -236,6 +282,7 @@ namespace Billiard
 
             if (ballsMoving)
             {
+                // Fizikayi chshtutyan hamar amen kadr@ bajannvum e 6 entaqayleri
                 int subSteps = 6;
                 float dt = 1f / subSteps;
 
@@ -260,6 +307,7 @@ namespace Billiard
             }
             else
             {
+                // Qayli jamanak@ nvazum e minchev 0
                 turnTimeRemaining -= elapsedSeconds;
                 if (turnTimeRemaining <= 0f)
                 {
@@ -268,6 +316,7 @@ namespace Billiard
                 }
                 needsRedraw = true;
 
+                // Sahun nshan brnel ev harvaci ujin hamakarg
                 if (!ballInHand)
                 {
                     float angleDiff = NormalizeAngle(targetAimAngle - aimAngle);
@@ -292,6 +341,7 @@ namespace Billiard
 
         private void HandleTurnTimeout()
         {
+            // Jamanak@ verjanalis qayln ancnum e myus xaxacoxin
             isPullingCue = false;
             targetPullPower = 0f;
             pullPower = 0f;
@@ -332,6 +382,7 @@ namespace Billiard
 
         private void ApplyFriction()
         {
+            // Shpman uz@ dandaxecnum e gnder@
             float friction = 0.986f;
             foreach (var b in balls)
             {
@@ -349,6 +400,7 @@ namespace Billiard
 
         private void ResolveWallCollisions()
         {
+            // Sexani pateric gnderi andradardzum@
             float restitution = 0.85f;
             foreach (var b in balls)
             {
@@ -380,6 +432,7 @@ namespace Billiard
 
         private void ResolveBallCollisions()
         {
+            // Gnderi mimyanc baxman fizika
             float restitution = 0.95f;
             for (int i = 0; i < balls.Count; i++)
             {
@@ -429,6 +482,7 @@ namespace Billiard
 
         private void CheckPockets()
         {
+            // Stugum enq ardyoq voreve gund @nkel e luzi mej
             foreach (var b in balls)
             {
                 if (b.Pocketed) continue;
@@ -448,10 +502,12 @@ namespace Billiard
 
                         if (b.IsCue)
                         {
+                            // Spitak gund@ @nkav - fol
                             foulThisTurn = true;
                         }
                         else if (b.IsEight)
                         {
+                            // Sev 8-rd gund@ @nkav - xaxn avartvum e
                             gameOver = true;
                             BallGroup activeGroup = currentPlayer == 1 ? player1Group : player2Group;
                             int remainingGroupBalls = activeGroup == BallGroup.None
@@ -473,6 +529,7 @@ namespace Billiard
                         }
                         else
                         {
+                            // Arajin xpac gndov voroshvum en xaxacoxneri xmber@
                             if (player1Group == BallGroup.None)
                             {
                                 if (currentPlayer == 1)
@@ -529,6 +586,7 @@ namespace Billiard
 
         private void PlaceCueBallDefault(Ball cue)
         {
+            // Bitok@ texadrum e azat texum
             float baseX = tableFelt.Left + tableFelt.Width * 0.25f;
             float baseY = tableFelt.Top + tableFelt.Height * 0.5f;
 
@@ -575,6 +633,7 @@ namespace Billiard
 
         private void OnKeyDown(object sender, KeyEventArgs e)
         {
+            // Esc stexn@ bacum kam pakum e pauzan ev kanonner@
             if (e.KeyCode == Keys.Escape)
             {
                 if (currentState == GameState.Playing)
@@ -609,9 +668,7 @@ namespace Billiard
 
                 if (mainPlayBtnRect.Contains(e.Location))
                 {
-                    ResetGame();
-                    currentState = GameState.Playing;
-                    Invalidate();
+                    SwitchToGameMode();
                 }
                 else if (mainRulesBtnRect.Contains(e.Location))
                 {
@@ -645,14 +702,20 @@ namespace Billiard
                     currentState = GameState.Playing;
                     Invalidate();
                 }
+                else if (pauseRestartBtnRect.Contains(e.Location))
+                {
+                    ResetGame();
+                    currentState = GameState.Playing;
+                    Invalidate();
+                }
                 else if (pauseToMenuBtnRect.Contains(e.Location))
                 {
-                    currentState = GameState.MainMenu;
-                    Invalidate();
+                    SwitchToMenuMode();
                 }
                 return;
             }
 
+            // Aj klik@ chexarkum e harvac@
             if (e.Button == MouseButtons.Right && isPullingCue)
             {
                 isPullingCue = false;
@@ -662,6 +725,7 @@ namespace Billiard
 
             if (e.Button != MouseButtons.Left) return;
 
+            // Verevi dzax kanach kochak@ bacum e pauzan
             if (menuBtnRect.Contains(e.Location))
             {
                 isPullingCue = false;
@@ -726,6 +790,7 @@ namespace Billiard
 
             if (isPullingCue)
             {
+                // Kiy@ het qashelov hashvum enq harvaci uj@
                 float backDirX = -(float)Math.Cos(aimAngle);
                 float backDirY = -(float)Math.Sin(aimAngle);
 
@@ -770,6 +835,7 @@ namespace Billiard
 
             if (finalPower > 0.04f)
             {
+                // Harvacum enq spitak gndin
                 float speed = finalPower * MaxShotSpeed;
                 Ball cue = balls.First(b => b.IsCue);
 
@@ -788,6 +854,7 @@ namespace Billiard
 
         private void OnMouseWheel(object sender, MouseEventArgs e)
         {
+            // Mkniki anivov kiy@ shat chshgrit pttum enq
             if (currentState != GameState.Playing || ballsMoving || gameOver || ballInHand || isPullingCue) return;
             float step = (Control.ModifierKeys & Keys.Shift) == Keys.Shift ? 0.0012f : 0.0045f;
             targetAimAngle = NormalizeAngle(targetAimAngle + (e.Delta > 0 ? -step : step));
@@ -801,18 +868,16 @@ namespace Billiard
 
             DrawBackground(g);
 
+            // Menyui ev kanonneri rejimnerum xaxi sexan@ @ndhanrapes chi nkarvum
             if (currentState == GameState.MainMenu)
             {
-                DrawTable(g);
-                DrawBalls(g);
-                DrawMainMenuOverlay(g);
+                DrawMainMenuScreen(g);
                 return;
             }
 
             if (currentState == GameState.Rules)
             {
-                DrawTable(g);
-                DrawRulesOverlay(g);
+                DrawRulesScreen(g);
                 return;
             }
 
@@ -840,39 +905,36 @@ namespace Billiard
             }
         }
 
-        private void DrawMainMenuOverlay(Graphics g)
+        private void DrawMainMenuScreen(Graphics g)
         {
-            using (SolidBrush dimBrush = new SolidBrush(Color.FromArgb(185, 10, 16, 28)))
-                g.FillRectangle(dimBrush, this.ClientRectangle);
-
-            Rectangle card = new Rectangle(370, 130, 420, 405);
-            using (GraphicsPath cardPath = CreateRoundedRect(card, 22))
-            using (LinearGradientBrush cardBg = new LinearGradientBrush(card, Color.FromArgb(245, 22, 34, 54), Color.FromArgb(245, 14, 22, 36), LinearGradientMode.Vertical))
-            using (Pen cardBorder = new Pen(Color.FromArgb(235, 188, 62), 2.5f))
+            // Dekorativ voskeguyn shrjanak patuhani shurj
+            Rectangle outerFrame = new Rectangle(18, 18, this.ClientSize.Width - 36, this.ClientSize.Height - 36);
+            using (GraphicsPath framePath = CreateRoundedRect(outerFrame, 20))
+            using (Pen framePen = new Pen(Color.FromArgb(130, 235, 188, 62), 1.8f))
             {
-                g.FillPath(cardBg, cardPath);
-                g.DrawPath(cardBorder, cardPath);
+                g.DrawPath(framePen, framePath);
             }
 
+            // Sev 8-rd gndi logotip@ verevum
+            Rectangle badge = new Rectangle(228, 48, 64, 64);
             using (SolidBrush eightCircle = new SolidBrush(Color.FromArgb(22, 24, 30)))
-            using (Pen eightRim = new Pen(Color.Gold, 2.5f))
-            using (Font eightFont = new Font("Segoe UI", 16, FontStyle.Bold))
+            using (Pen eightRim = new Pen(Color.Gold, 2.8f))
+            using (Font eightFont = new Font("Segoe UI", 18, FontStyle.Bold))
             {
-                Rectangle badge = new Rectangle(553, 152, 54, 54);
                 g.FillEllipse(eightCircle, badge);
                 g.DrawEllipse(eightRim, badge);
-                Rectangle innerWhite = new Rectangle(566, 165, 28, 28);
+                Rectangle innerWhite = new Rectangle(243, 63, 34, 34);
                 g.FillEllipse(Brushes.White, innerWhite);
                 StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                 g.DrawString("8", eightFont, Brushes.Black, innerWhite, sf);
             }
 
-            using (Font titleFont = new Font("Segoe UI", 22, FontStyle.Bold))
-            using (Font subFont = new Font("Segoe UI", 9.5f, FontStyle.Regular))
+            using (Font titleFont = new Font("Segoe UI", 24, FontStyle.Bold))
+            using (Font subFont = new Font("Segoe UI", 10, FontStyle.Bold))
             {
                 StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                g.DrawString("8 BALL POOL", titleFont, Brushes.White, new RectangleF(card.X, 212, card.Width, 38), sf);
-                g.DrawString("DESKTOP EDITION", subFont, Brushes.Gold, new RectangleF(card.X, 248, card.Width, 22), sf);
+                g.DrawString("8 BALL POOL", titleFont, Brushes.White, new RectangleF(0, 122, this.ClientSize.Width, 42), sf);
+                g.DrawString("DESKTOP EDITION", subFont, Brushes.Gold, new RectangleF(0, 162, this.ClientSize.Width, 24), sf);
             }
 
             DrawMenuButton(g, mainPlayBtnRect, "ИГРАТЬ ВДВОЕМ", Color.FromArgb(46, 178, 76), Color.FromArgb(28, 126, 48), mainPlayBtnRect.Contains(lastMousePos));
@@ -880,52 +942,45 @@ namespace Billiard
             DrawMenuButton(g, mainExitBtnRect, "ВЫХОД", Color.FromArgb(185, 52, 52), Color.FromArgb(130, 32, 32), mainExitBtnRect.Contains(lastMousePos));
         }
 
-        private void DrawRulesOverlay(Graphics g)
+        private void DrawRulesScreen(Graphics g)
         {
-            using (SolidBrush dimBrush = new SolidBrush(Color.FromArgb(195, 10, 16, 28)))
-                g.FillRectangle(dimBrush, this.ClientRectangle);
-
-            Rectangle card = new Rectangle(240, 95, 680, 495);
-            using (GraphicsPath cardPath = CreateRoundedRect(card, 20))
-            using (LinearGradientBrush cardBg = new LinearGradientBrush(card, Color.FromArgb(245, 22, 34, 54), Color.FromArgb(245, 14, 22, 36), LinearGradientMode.Vertical))
-            using (Pen cardBorder = new Pen(Color.FromArgb(115, 175, 245), 2f))
+            Rectangle outerFrame = new Rectangle(18, 18, this.ClientSize.Width - 36, this.ClientSize.Height - 36);
+            using (GraphicsPath framePath = CreateRoundedRect(outerFrame, 20))
+            using (Pen framePen = new Pen(Color.FromArgb(130, 115, 175, 245), 1.8f))
             {
-                g.FillPath(cardBg, cardPath);
-                g.DrawPath(cardBorder, cardPath);
+                g.DrawPath(framePen, framePath);
             }
 
-            using (Font headerFont = new Font("Segoe UI", 18, FontStyle.Bold))
-            using (Font secFont = new Font("Segoe UI", 11, FontStyle.Bold))
-            using (Font bodyFont = new Font("Segoe UI", 9.8f, FontStyle.Regular))
+            using (Font headerFont = new Font("Segoe UI", 17, FontStyle.Bold))
+            using (Font secFont = new Font("Segoe UI", 10.5f, FontStyle.Bold))
+            using (Font bodyFont = new Font("Segoe UI", 9.3f, FontStyle.Regular))
             {
                 StringFormat sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                g.DrawString("ПРАВИЛА И УПРАВЛЕНИЕ", headerFont, Brushes.Gold, new RectangleF(card.X, card.Y + 18, card.Width, 38), sfCenter);
+                g.DrawString("ПРАВИЛА И УПРАВЛЕНИЕ", headerFont, Brushes.Gold, new RectangleF(0, 38, this.ClientSize.Width, 34), sfCenter);
 
-                float lx = card.X + 38;
-                float y = card.Y + 72;
+                float lx = 44;
+                float y = 86;
 
-                g.DrawString("Правила игры (8-Ball):", secFont, Brushes.LightSkyBlue, lx, y);
-                y += 28;
-                g.DrawString("• Два игрока ходят по очереди. Первый забитый шар закрепляет группу:", bodyFont, Brushes.WhiteSmoke, lx, y);
-                y += 22;
-                g.DrawString("  Сплошные (1–7) или Полосатые (9–15).", bodyFont, Brushes.WhiteSmoke, lx, y);
-                y += 26;
-                g.DrawString("• На каждый удар дается 30 секунд. Если время вышло — ход и биток в руке переходят сопернику.", bodyFont, Brushes.WhiteSmoke, lx, y);
-                y += 26;
-                g.DrawString("• Забитие белого битка — фол: соперник ставит биток в любое место стола.", bodyFont, Brushes.WhiteSmoke, lx, y);
-                y += 26;
-                g.DrawString("• Черный 8-й шар забивается только после очистки всей своей группы.", bodyFont, Brushes.WhiteSmoke, lx, y);
-                y += 22;
-                g.DrawString("  Преждевременное забитие 8-го шара приводит к поражению.", bodyFont, Brushes.WhiteSmoke, lx, y);
-
-                y += 38;
-                g.DrawString("Управление на ПК:", secFont, Brushes.LightSkyBlue, lx, y);
-                y += 28;
-                g.DrawString("• Движение мыши — плавное наведение кия (Колесико / Shift — точная доводка).", bodyFont, Brushes.WhiteSmoke, lx, y);
+                g.DrawString("Правила (8-Ball):", secFont, Brushes.LightSkyBlue, lx, y);
                 y += 24;
-                g.DrawString("• Зажать ЛКМ и потянуть назад — выбор силы удара, отпустить — удар.", bodyFont, Brushes.WhiteSmoke, lx, y);
+                g.DrawString("• Два игрока ходят по очереди. Первый шар выбирает", bodyFont, Brushes.WhiteSmoke, lx, y);
+                y += 20;
+                g.DrawString("  группу: сплошные (1–7) или полосатые (9–15).", bodyFont, Brushes.WhiteSmoke, lx, y);
                 y += 24;
-                g.DrawString("• ПКМ во время оттяжки — отмена удара. Esc или кнопка меню — пауза.", bodyFont, Brushes.WhiteSmoke, lx, y);
+                g.DrawString("• На каждый удар даётся 30 секунд.", bodyFont, Brushes.WhiteSmoke, lx, y);
+                y += 24;
+                g.DrawString("• Забитие белого битка — фол (биток в руке соперника).", bodyFont, Brushes.WhiteSmoke, lx, y);
+                y += 24;
+                g.DrawString("• Чёрный 8-й шар забивается только последним.", bodyFont, Brushes.WhiteSmoke, lx, y);
+
+                y += 34;
+                g.DrawString("Управление:", secFont, Brushes.LightSkyBlue, lx, y);
+                y += 24;
+                g.DrawString("• Мышь — наведение (Колёсико / Shift — точно).", bodyFont, Brushes.WhiteSmoke, lx, y);
+                y += 22;
+                g.DrawString("• Зажать ЛКМ и оттянуть — сила удара, отпустить — удар.", bodyFont, Brushes.WhiteSmoke, lx, y);
+                y += 22;
+                g.DrawString("• ПКМ при оттяжке — отмена. Esc — пауза.", bodyFont, Brushes.WhiteSmoke, lx, y);
             }
 
             DrawMenuButton(g, rulesBackBtnRect, "НАЗАД В МЕНЮ", Color.FromArgb(46, 178, 76), Color.FromArgb(28, 126, 48), rulesBackBtnRect.Contains(lastMousePos));
@@ -933,10 +988,11 @@ namespace Billiard
 
         private void DrawPauseOverlay(Graphics g)
         {
+            // Pauzayi mtnacvac fon ev qart@
             using (SolidBrush dimBrush = new SolidBrush(Color.FromArgb(175, 8, 12, 22)))
                 g.FillRectangle(dimBrush, this.ClientRectangle);
 
-            Rectangle card = new Rectangle(390, 210, 380, 255);
+            Rectangle card = new Rectangle(390, 195, 380, 295);
             using (GraphicsPath cardPath = CreateRoundedRect(card, 18))
             using (LinearGradientBrush cardBg = new LinearGradientBrush(card, Color.FromArgb(245, 22, 34, 54), Color.FromArgb(245, 14, 22, 36), LinearGradientMode.Vertical))
             using (Pen cardBorder = new Pen(Color.FromArgb(235, 188, 62), 2.2f))
@@ -949,11 +1005,12 @@ namespace Billiard
             using (Font subFont = new Font("Segoe UI", 9.5f, FontStyle.Regular))
             {
                 StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                g.DrawString("ПАУЗА", titleFont, Brushes.White, new RectangleF(card.X, card.Y + 22, card.Width, 36), sf);
-                g.DrawString("Игра приостановлена", subFont, Brushes.LightSteelBlue, new RectangleF(card.X, card.Y + 58, card.Width, 22), sf);
+                g.DrawString("ПАУЗА", titleFont, Brushes.White, new RectangleF(card.X, card.Y + 18, card.Width, 36), sf);
+                g.DrawString("Игра приостановлена", subFont, Brushes.LightSteelBlue, new RectangleF(card.X, card.Y + 52, card.Width, 22), sf);
             }
 
             DrawMenuButton(g, pauseResumeBtnRect, "ПРОДОЛЖИТЬ", Color.FromArgb(46, 178, 76), Color.FromArgb(28, 126, 48), pauseResumeBtnRect.Contains(lastMousePos));
+            DrawMenuButton(g, pauseRestartBtnRect, "НОВАЯ ИГРА", Color.FromArgb(42, 120, 208), Color.FromArgb(26, 78, 148), pauseRestartBtnRect.Contains(lastMousePos));
             DrawMenuButton(g, pauseToMenuBtnRect, "ВЫЙТИ В МЕНЮ", Color.FromArgb(185, 52, 52), Color.FromArgb(130, 32, 32), pauseToMenuBtnRect.Contains(lastMousePos));
         }
 
@@ -988,6 +1045,7 @@ namespace Billiard
 
         private void DrawTopHUD(Graphics g)
         {
+            // Verevi panel@ xaxacoxneri u kochakneri hamar
             using (SolidBrush topShade = new SolidBrush(Color.FromArgb(200, 12, 18, 30)))
                 g.FillRectangle(topShade, 0, 0, this.ClientSize.Width, 78);
 
@@ -1051,6 +1109,7 @@ namespace Billiard
             float timeFraction = Math.Max(0f, Math.Min(1f, turnTimeRemaining / MaxTurnSeconds));
             Color timerColor = GetTimerColor(timeFraction);
 
+            // Aktiv xaxacoxi avatari shurj jamanaki shrinking gic@
             if (isActive)
             {
                 Rectangle outerRing = new Rectangle(avatarRect.X - 4, avatarRect.Y - 4, avatarRect.Width + 8, avatarRect.Height + 8);
@@ -1155,6 +1214,7 @@ namespace Billiard
 
         private Color GetTimerColor(float fraction)
         {
+            // Guyn@ kanachic poxvum e dexin, apa karmir
             if (fraction > 0.5f)
             {
                 float t = (1f - fraction) * 2f;
@@ -1306,6 +1366,7 @@ namespace Billiard
 
         private void DrawBallReturnTrack(Graphics g)
         {
+            // Aj koxmum xpac gnderi sharq@
             using (GraphicsPath trackPath = CreateRoundedRect(ballTrackRect, 14))
             using (SolidBrush trackBg = new SolidBrush(Color.FromArgb(18, 25, 38)))
             using (Pen outerRail = new Pen(Color.FromArgb(75, 92, 118), 2.5f))
@@ -1343,6 +1404,7 @@ namespace Billiard
 
         private void DrawTable(Graphics g)
         {
+            // Sexani stver@, payte shrjanak@ ev kapuyt ktor@
             RectangleF shadowRect = new RectangleF(tableOuter.X + 6, tableOuter.Y + 12, tableOuter.Width, tableOuter.Height);
             using (GraphicsPath shadowPath = CreateRoundedRect(shadowRect, 30))
             using (SolidBrush shadowBrush = new SolidBrush(Color.FromArgb(145, 0, 0, 0)))
@@ -1466,6 +1528,7 @@ namespace Billiard
 
         private void DrawBalls(Graphics g)
         {
+            // Sexani vra bolor chxpac gnderi nkarum@
             using (Font numFont = new Font("Segoe UI", 7.6f, FontStyle.Bold))
             {
                 StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
@@ -1528,6 +1591,7 @@ namespace Billiard
 
         private void DrawBallInHandRing(Graphics g)
         {
+            // Bitok@ dzerqum exac jamanak dexin shrjanak@
             Ball cue = balls.First(b => b.IsCue);
             using (Pen ringPen = new Pen(Color.FromArgb(255, 220, 80), 2.2f))
             {
@@ -1538,6 +1602,7 @@ namespace Billiard
 
         private void DrawAimingSystem(Graphics g)
         {
+            // Nshan brnelu gcer@, kiy@ ev ujin cucich@
             float nx = (float)Math.Cos(aimAngle);
             float ny = (float)Math.Sin(aimAngle);
 
@@ -1660,6 +1725,7 @@ namespace Billiard
 
         private float FindFirstHitDistance(Ball cue, float nx, float ny, out Ball hitBall)
         {
+            // Hashvum e minchev arajin gndin kam patin exac heravorutyun@
             hitBall = null;
             float maxDist = 1200f;
 
@@ -1697,6 +1763,7 @@ namespace Billiard
 
         private void DrawGameOverBanner(Graphics g)
         {
+            // Xaxi avarti haxtox@ cuyc tvox patuhan@
             Rectangle bannerRect = new Rectangle(310, 300, 500, 120);
             using (GraphicsPath path = CreateRoundedRect(bannerRect, 16))
             using (SolidBrush bg = new SolidBrush(Color.FromArgb(244, 18, 28, 46)))
@@ -1716,6 +1783,7 @@ namespace Billiard
 
         private GraphicsPath CreateRoundedRect(RectangleF bounds, float radius)
         {
+            // Kloracvac ankyunnerov uxxankyun sarqox funkcia
             float d = radius * 2;
             GraphicsPath path = new GraphicsPath();
             path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
