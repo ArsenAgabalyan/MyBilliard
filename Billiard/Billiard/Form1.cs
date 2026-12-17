@@ -54,8 +54,8 @@ namespace Billiard
             mainRulesBtnRect = new Rectangle(110, 285, 300, 54),
             mainExitBtnRect = new Rectangle(110, 355, 300, 54),
             rulesBackBtnRect = new Rectangle(135, 395, 250, 48),
-            menuBtnRect = new Rectangle(24, 18, 44, 40),
-            restartBtnRect = new Rectangle(1020, 18, 114, 40),
+            menuBtnRect = new Rectangle(24, 18, 46, 46),
+            restartBtnRect = new Rectangle(1046, 18, 90, 46),
             pauseResumeBtnRect = new Rectangle(440, 290, 280, 48),
             pauseRestartBtnRect = new Rectangle(440, 352, 280, 48),
             pauseToMenuBtnRect = new Rectangle(440, 414, 280, 48);
@@ -600,17 +600,19 @@ namespace Billiard
             using (var ec = new SolidBrush(Color.FromArgb(22, 24, 30)))
             using (var er = new Pen(Color.Gold, 2.8f))
             using (var ef = new Font("Segoe UI", 18, FontStyle.Bold))
+            using (var sf = CenterSf())
             {
                 g.FillEllipse(ec, badge); g.DrawEllipse(er, badge);
                 g.FillEllipse(Brushes.White, inner);
-                g.DrawString("8", ef, Brushes.Black, inner, CenterSf());
+                g.DrawString("8", ef, Brushes.Black, inner, sf);
             }
 
             using (var tf = new Font("Segoe UI", 24, FontStyle.Bold))
             using (var sf = new Font("Segoe UI", 10, FontStyle.Bold))
+            using (var csf = CenterSf())
             {
-                g.DrawString("8 BALL POOL", tf, Brushes.White, new RectangleF(0, 122, ClientSize.Width, 42), CenterSf());
-                g.DrawString("DESKTOP EDITION", sf, Brushes.Gold, new RectangleF(0, 162, ClientSize.Width, 24), CenterSf());
+                g.DrawString("8 BALL POOL", tf, Brushes.White, new RectangleF(0, 122, ClientSize.Width, 42), csf);
+                g.DrawString("DESKTOP EDITION", sf, Brushes.Gold, new RectangleF(0, 162, ClientSize.Width, 24), csf);
             }
 
             DrawMenuButton(g, mainPlayBtnRect, "ИГРАТЬ ВДВОЕМ", Color.FromArgb(46, 178, 76), Color.FromArgb(28, 126, 48));
@@ -628,8 +630,9 @@ namespace Billiard
             using (var hf = new Font("Segoe UI", 17, FontStyle.Bold))
             using (var sf = new Font("Segoe UI", 10.5f, FontStyle.Bold))
             using (var bf = new Font("Segoe UI", 9.3f))
+            using (var csf = CenterSf())
             {
-                g.DrawString("ПРАВИЛА И УПРАВЛЕНИЕ", hf, Brushes.Gold, new RectangleF(0, 38, ClientSize.Width, 34), CenterSf());
+                g.DrawString("ПРАВИЛА И УПРАВЛЕНИЕ", hf, Brushes.Gold, new RectangleF(0, 38, ClientSize.Width, 34), csf);
                 string[] lines =
                 {
                     "• Два игрока ходят по очереди. Первый шар выбирает",
@@ -668,9 +671,10 @@ namespace Billiard
 
             using (var tf = new Font("Segoe UI", 18, FontStyle.Bold))
             using (var sf = new Font("Segoe UI", 9.5f))
+            using (var csf = CenterSf())
             {
-                g.DrawString("ПАУЗА", tf, Brushes.White, new RectangleF(card.X, card.Y + 18, card.Width, 36), CenterSf());
-                g.DrawString("Игра приостановлена", sf, Brushes.LightSteelBlue, new RectangleF(card.X, card.Y + 52, card.Width, 22), CenterSf());
+                g.DrawString("ПАУЗА", tf, Brushes.White, new RectangleF(card.X, card.Y + 18, card.Width, 36), csf);
+                g.DrawString("Игра приостановлена", sf, Brushes.LightSteelBlue, new RectangleF(card.X, card.Y + 52, card.Width, 22), csf);
             }
 
             DrawMenuButton(g, pauseResumeBtnRect, "ПРОДОЛЖИТЬ", Color.FromArgb(46, 178, 76), Color.FromArgb(28, 126, 48));
@@ -686,117 +690,273 @@ namespace Billiard
             using (var bg = new LinearGradientBrush(rect, h ? ControlPaint.Light(top, 0.15f) : top, h ? ControlPaint.Light(bottom, 0.15f) : bottom, LinearGradientMode.Vertical))
             using (var border = new Pen(h ? Color.White : Color.FromArgb(140, 255, 255, 255), h ? 2f : 1.2f))
             using (var font = new Font("Segoe UI", 11f, FontStyle.Bold))
+            using (var csf = CenterSf())
             {
                 g.FillPath(bg, path); g.DrawPath(border, path);
-                g.DrawString(text, font, Brushes.White, rect, CenterSf());
+                g.DrawString(text, font, Brushes.White, rect, csf);
+            }
+        }
+
+        private void DrawGlossButton3D(Graphics g, Rectangle rect, Color top, Color bottom, Color lipColor, Color rimColor)
+        {
+            // Mobil 8 Ball Pool oji 3D paylun kochaki himq@
+            bool h = rect.Contains(lastMousePos) && currentState == GameState.Playing;
+            Color c1 = h ? ControlPaint.Light(top, 0.16f) : top;
+            Color c2 = h ? ControlPaint.Light(bottom, 0.12f) : bottom;
+
+            using (var lipPath = CreateRoundedRect(new RectangleF(rect.X, rect.Y + 3, rect.Width, rect.Height), 10f))
+            using (var lipBrush = new SolidBrush(lipColor))
+                g.FillPath(lipBrush, lipPath);
+
+            using (var facePath = CreateRoundedRect(rect, 10f))
+            using (var bg = new LinearGradientBrush(rect, c1, c2, LinearGradientMode.Vertical))
+            using (var rim = new Pen(h ? Color.White : rimColor, h ? 1.8f : 1.3f))
+            {
+                g.FillPath(bg, facePath);
+                using (var glossPath = CreateRoundedRect(new RectangleF(rect.X + 2, rect.Y + 2, rect.Width - 4, rect.Height * 0.44f), 8f))
+                using (var glossBrush = new LinearGradientBrush(new RectangleF(rect.X, rect.Y + 2, rect.Width, rect.Height * 0.44f), Color.FromArgb(95, 255, 255, 255), Color.FromArgb(8, 255, 255, 255), LinearGradientMode.Vertical))
+                    g.FillPath(glossBrush, glossPath);
+                g.DrawPath(rim, facePath);
             }
         }
 
         private void DrawTopHUD(Graphics g)
         {
-            // Verevi panel@՝ xaxacoxneri bloknerov, menyui ev nor xaxi kochaknerov
-            using (var ts = new SolidBrush(Color.FromArgb(200, 12, 18, 30))) g.FillRectangle(ts, 0, 0, ClientSize.Width, 78);
+            // Verevi paneli foni gradient@, nerqi metallakan gic@ ev stver@
+            Rectangle barRect = new Rectangle(0, 0, ClientSize.Width, 82);
+            using (var barBg = new LinearGradientBrush(barRect, Color.FromArgb(24, 36, 56), Color.FromArgb(11, 17, 29), LinearGradientMode.Vertical))
+                g.FillRectangle(barBg, barRect);
+            using (var barLine = new Pen(Color.FromArgb(95, 118, 152, 200), 1.4f))
+                g.DrawLine(barLine, 0, 81, ClientSize.Width, 81);
+            using (var dropShadow = new LinearGradientBrush(new Rectangle(0, 82, ClientSize.Width, 8), Color.FromArgb(115, 0, 0, 0), Color.FromArgb(0, 0, 0, 0), LinearGradientMode.Vertical))
+                g.FillRectangle(dropShadow, 0, 82, ClientSize.Width, 8);
 
-            using (var mp = CreateRoundedRect(menuBtnRect, 8))
-            using (var mb = new LinearGradientBrush(menuBtnRect, Color.FromArgb(62, 198, 78), Color.FromArgb(34, 142, 46), LinearGradientMode.Vertical))
-            using (var mr = new Pen(Color.FromArgb(145, 245, 155), 1.5f))
-            using (var lp = new Pen(Color.White, 2.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            // Dzax kanach 3D menyui/pauzayi kochak@
+            DrawGlossButton3D(g, menuBtnRect, Color.FromArgb(72, 214, 96), Color.FromArgb(28, 146, 52), Color.FromArgb(16, 86, 30), Color.FromArgb(158, 248, 172));
+            using (var lineShadow = new Pen(Color.FromArgb(90, 0, 0, 0), 3f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (var linePen = new Pen(Color.White, 2.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                for (int i = 0; i < 3; i++)
+                {
+                    float ly = menuBtnRect.Y + 14 + i * 9;
+                    g.DrawLine(lineShadow, menuBtnRect.X + 12, ly + 1.2f, menuBtnRect.Right - 12, ly + 1.2f);
+                    g.DrawLine(linePen, menuBtnRect.X + 12, ly, menuBtnRect.Right - 12, ly);
+                }
+
+            // Erku xaxacoxneri blokner@՝ hstak havasaracvac sexani kentronin (X = 558)
+            DrawPlayerHUDBlock(g, 1, 112, true, currentPlayer == 1 && !gameOver, player1Group);
+            DrawPlayerHUDBlock(g, 2, 694, false, currentPlayer == 2 && !gameOver, player2Group);
+
+            // Kentronakan voskeguyn 8-Ball emblem@
+            Rectangle cb = new Rectangle(512, 8, 92, 66);
+            using (var cbShadow = CreateRoundedRect(new RectangleF(cb.X, cb.Y + 3, cb.Width, cb.Height), 12f))
+            using (var shBrush = new SolidBrush(Color.FromArgb(130, 0, 0, 0)))
+                g.FillPath(shBrush, cbShadow);
+            using (var cp = CreateRoundedRect(cb, 12f))
+            using (var cbg = new LinearGradientBrush(cb, Color.FromArgb(34, 44, 62), Color.FromArgb(16, 22, 34), LinearGradientMode.Vertical))
+            using (var cBorder = new Pen(Color.FromArgb(236, 192, 68), 2f))
             {
-                g.FillPath(mb, mp); g.DrawPath(mr, mp);
-                for (int i = 0; i < 3; i++) g.DrawLine(lp, menuBtnRect.X + 12, menuBtnRect.Y + 12 + i * 7, menuBtnRect.Right - 12, menuBtnRect.Y + 12 + i * 7);
+                g.FillPath(cbg, cp);
+                using (var cGloss = CreateRoundedRect(new RectangleF(cb.X + 2, cb.Y + 2, cb.Width - 4, 24), 10f))
+                using (var cgBrush = new LinearGradientBrush(new RectangleF(cb.X, cb.Y + 2, cb.Width, 24), Color.FromArgb(46, 255, 232, 160), Color.FromArgb(0, 255, 232, 160), LinearGradientMode.Vertical))
+                    g.FillPath(cgBrush, cGloss);
+                g.DrawPath(cBorder, cp);
             }
 
-            DrawPlayerHUDBlock(g, 1, 88, true, currentPlayer == 1 && !gameOver, player1Group);
-            DrawPlayerHUDBlock(g, 2, 610, false, currentPlayer == 2 && !gameOver, player2Group);
-
-            Rectangle cb = new Rectangle(514, 12, 86, 54);
-            using (var cp = CreateRoundedRect(cb, 10))
-            using (var cbg = new SolidBrush(Color.FromArgb(24, 34, 52)))
-            using (var cr = new Pen(Color.FromArgb(72, 92, 124), 1.5f))
-            using (var mf = new Font("Segoe UI", 8.5f, FontStyle.Bold))
-            using (var sf = new Font("Segoe UI", 7.5f, FontStyle.Bold))
+            // Kentroni 8-rd poqr gndak@ ev makagrutyun@
+            RectangleF miniEight = new RectangleF(cb.X + cb.Width / 2f - 11.5f, cb.Y + 6f, 23f, 23f);
+            using (var eb = new SolidBrush(Color.FromArgb(18, 20, 26)))
+            using (var er = new Pen(Color.FromArgb(232, 190, 74), 1.4f))
+            using (var eSpec = new SolidBrush(Color.FromArgb(135, 255, 255, 255)))
+            using (var ef = new Font("Segoe UI", 6.5f, FontStyle.Bold))
+            using (var mf = new Font("Segoe UI", 8.2f, FontStyle.Bold))
+            using (var sf = new Font("Segoe UI", 6.6f, FontStyle.Bold))
+            using (var csf = CenterSf())
             {
-                g.FillPath(cbg, cp); g.DrawPath(cr, cp);
-                g.DrawString("8-BALL", mf, Brushes.Gold, new RectangleF(cb.X, cb.Y + 6, cb.Width, 22), CenterSf());
-                g.DrawString("2 PLAYERS", sf, Brushes.LightSteelBlue, new RectangleF(cb.X, cb.Y + 27, cb.Width, 20), CenterSf());
+                g.FillEllipse(eb, miniEight); g.DrawEllipse(er, miniEight);
+                g.FillEllipse(Brushes.White, miniEight.X + 6f, miniEight.Y + 6f, 11f, 11f);
+                g.DrawString("8", ef, Brushes.Black, miniEight, csf);
+                g.FillEllipse(eSpec, miniEight.X + 4.5f, miniEight.Y + 3f, 7f, 4f);
+                g.DrawString("8-BALL", mf, Brushes.Gold, new RectangleF(cb.X, cb.Y + 31, cb.Width, 16), csf);
+                g.DrawString("2 PLAYERS", sf, Brushes.LightSteelBlue, new RectangleF(cb.X, cb.Y + 47, cb.Width, 14), csf);
             }
 
-            using (var rp = CreateRoundedRect(restartBtnRect, 8))
-            using (var rbg = new LinearGradientBrush(restartBtnRect, Color.FromArgb(44, 124, 212), Color.FromArgb(26, 82, 152), LinearGradientMode.Vertical))
-            using (var rr = new Pen(Color.FromArgb(115, 185, 255), 1.5f))
-            using (var rf = new Font("Segoe UI", 8.5f, FontStyle.Bold))
+            // Aj kapuyt 3D nor xaxi kochak@ (NEW MATCH)
+            DrawGlossButton3D(g, restartBtnRect, Color.FromArgb(56, 142, 236), Color.FromArgb(24, 82, 170), Color.FromArgb(14, 48, 108), Color.FromArgb(135, 196, 255));
+            using (var arcPen = new Pen(Color.White, 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (var rf = new Font("Segoe UI", 7.2f, FontStyle.Bold))
+            using (var csf = CenterSf())
             {
-                g.FillPath(rbg, rp); g.DrawPath(rr, rp);
-                g.DrawString("NEW MATCH", rf, Brushes.White, restartBtnRect, CenterSf());
+                float ix = restartBtnRect.X + 12f, iy = restartBtnRect.Y + 16f;
+                g.DrawArc(arcPen, ix, iy, 14f, 14f, 40f, 275f);
+                g.FillPolygon(Brushes.White, new[] { new PointF(ix + 11.5f, iy + 0.5f), new PointF(ix + 16f, iy + 5.5f), new PointF(ix + 9f, iy + 7f) });
+                g.DrawString("NEW\nMATCH", rf, Brushes.White, new RectangleF(restartBtnRect.X + 29, restartBtnRect.Y + 1, 56, restartBtnRect.Height - 2), csf);
             }
         }
 
         private void DrawPlayerHUDBlock(Graphics g, int playerNum, int startX, bool leftAligned, bool isActive, BallGroup group)
         {
-            // Yuraqanchyur xaxacoxi avatar@, anvan panel@, taymer@ ev mnacac gnder@
-            const int avatarSize = 54, barWidth = 340;
-            Rectangle avatarRect = new Rectangle(leftAligned ? startX + barWidth + 10 : startX, 12, avatarSize, avatarSize);
-            int infoX = leftAligned ? startX : startX + avatarSize + 10;
+            // Xaxacoxi blok@՝ avatar, anvan panel, kargavichaki nish, gnderi takardak ev astx-beyj
+            const int avatarSize = 62, barWidth = 310;
+            Rectangle avatarRect = new Rectangle(leftAligned ? startX + barWidth + 12 : startX - 12 - avatarSize, 10, avatarSize, avatarSize);
 
             // Taymeri guyn@ kanachic poxvum e dexin, apa karmir
             float frac = Math.Max(0f, Math.Min(1f, turnTimeRemaining / MaxTurnSeconds));
             Color tc = frac > 0.5f
                 ? Color.FromArgb((int)(65 + 180 * (1f - frac) * 2f), (int)(225 - 20 * (1f - frac) * 2f), (int)(90 - 50 * (1f - frac) * 2f))
                 : Color.FromArgb((int)(245 - 10 * (0.5f - frac) * 2f), (int)(205 - 153 * (0.5f - frac) * 2f), (int)(40 + 12 * (0.5f - frac) * 2f));
+            Color ringColor = ballsMoving ? Color.FromArgb(72, 224, 96) : tc;
+
+            // Anvan metallakan verin panel@
+            Rectangle nameBar = new Rectangle(startX, 14, barWidth, 25);
+            using (var nbPath = CreateRoundedRect(nameBar, 7f))
+            using (var nbBg = new LinearGradientBrush(nameBar, Color.FromArgb(46, 62, 88), Color.FromArgb(22, 31, 48), LinearGradientMode.Vertical))
+            using (var nbBorder = new Pen(isActive ? Color.FromArgb(140, ringColor.R, ringColor.G, ringColor.B) : Color.FromArgb(76, 98, 130), isActive ? 1.5f : 1.1f))
+            {
+                g.FillPath(nbBg, nbPath);
+                using (var sheen = CreateRoundedRect(new RectangleF(nameBar.X + 1, nameBar.Y + 1, nameBar.Width - 2, 11), 6f))
+                using (var shBr = new SolidBrush(Color.FromArgb(26, 255, 255, 255)))
+                    g.FillPath(shBr, sheen);
+                g.DrawPath(nbBorder, nbPath);
+            }
+
+            // Xaxacoxi anvan ev jamanaki / kargavichaki teqst@
+            int sec = Math.Max(0, (int)Math.Ceiling(turnTimeRemaining));
+            string status = isActive ? (ballsMoving ? "SHOT..." : (ballInHand ? $"BALL IN HAND ({sec}s)" : $"YOUR TURN ({sec}s)")) : "WAITING";
+            using (var nf = new Font("Segoe UI", 9.6f, FontStyle.Bold))
+            using (var sfFont = new Font("Segoe UI", 6.8f, FontStyle.Bold))
+            using (var csf = CenterSf())
+            {
+                Rectangle statusPill = new Rectangle(leftAligned ? nameBar.Right - 134 : nameBar.X + 6, nameBar.Y + 3, 128, 19);
+                using (var spPath = CreateRoundedRect(statusPill, 6f))
+                using (var spBg = new SolidBrush(isActive ? Color.FromArgb(52, ringColor.R, ringColor.G, ringColor.B) : Color.FromArgb(40, 14, 20, 32)))
+                using (var spBorder = new Pen(isActive ? Color.FromArgb(190, ringColor.R, ringColor.G, ringColor.B) : Color.FromArgb(60, 120, 140, 170), 1f))
+                using (var stBrush = new SolidBrush(isActive ? ringColor : Color.FromArgb(150, 172, 202)))
+                {
+                    g.FillPath(spBg, spPath); g.DrawPath(spBorder, spPath);
+                    g.DrawString(status, sfFont, stBrush, statusPill, csf);
+                }
+
+                using (var nameSf = new StringFormat { Alignment = leftAligned ? StringAlignment.Near : StringAlignment.Far, LineAlignment = StringAlignment.Center })
+                {
+                    RectangleF nameRect = leftAligned ? new RectangleF(nameBar.X + 20, nameBar.Y, 152, nameBar.Height) : new RectangleF(nameBar.X + 138, nameBar.Y, 152, nameBar.Height);
+                    g.DrawString($"Player {playerNum}", nf, Brushes.White, nameRect, nameSf);
+                }
+            }
+
+            // Mnacac gnderi takardak@՝ xore inset gicov
+            Rectangle trayRect = new Rectangle(startX, 43, barWidth, 29);
+            using (var tp = CreateRoundedRect(trayRect, 14f))
+            using (var tbg = new LinearGradientBrush(trayRect, Color.FromArgb(8, 12, 20), Color.FromArgb(18, 26, 40), LinearGradientMode.Vertical))
+            using (var tbr = new Pen(Color.FromArgb(62, 82, 112), 1.2f))
+            { g.FillPath(tbg, tp); g.DrawPath(tbr, tp); }
+
+            // Xmbi cucak@ ev xmbayin nish@ (OPEN / SOLIDS / STRIPES / 8-BALL!)
+            var gBalls = group == BallGroup.None ? new List<Ball>() :
+                balls.Where(b => !b.IsCue && !b.IsEight && (group == BallGroup.Solids ? !b.IsStriped : b.IsStriped)).OrderBy(b => b.Number).ToList();
+            bool onEightBall = group != BallGroup.None && gBalls.All(b => b.Pocketed);
+            string groupLabel = group == BallGroup.None ? "OPEN" : (onEightBall ? "8-BALL!" : (group == BallGroup.Solids ? "SOLIDS" : "STRIPES"));
+
+            Rectangle groupPill = new Rectangle(leftAligned ? trayRect.Right - 84 : trayRect.X + 8, trayRect.Y + 5, 76, 19);
+            using (var gp = CreateRoundedRect(groupPill, 8f))
+            using (var gbg = new SolidBrush(onEightBall ? Color.FromArgb(72, 240, 196, 62) : Color.FromArgb(26, 38, 58)))
+            using (var gbr = new Pen(onEightBall ? Color.Gold : Color.FromArgb(62, 82, 114), 1f))
+            using (var gf = new Font("Segoe UI", 6.8f, FontStyle.Bold))
+            using (var csf = CenterSf())
+            {
+                g.FillPath(gbg, gp); g.DrawPath(gbr, gp);
+                g.DrawString(groupLabel, gf, onEightBall ? Brushes.Gold : Brushes.LightSteelBlue, groupPill, csf);
+            }
+
+            // 7 xaxayin gnderi texer@
+            for (int i = 0; i < 7; i++)
+            {
+                float cx = leftAligned ? trayRect.X + 32 + i * 28 : trayRect.Right - 32 - i * 28;
+                RectangleF sr = new RectangleF(cx - 10f, trayRect.Y + trayRect.Height / 2f - 10f, 20f, 20f);
+                if (i < gBalls.Count && !gBalls[i].Pocketed) DrawMiniBall(g, gBalls[i], sr, true);
+                else
+                    using (var es = new SolidBrush(Color.FromArgb(7, 10, 18)))
+                    using (var er = new Pen(Color.FromArgb(40, 52, 76), 1.1f))
+                    { g.FillEllipse(es, sr); g.DrawEllipse(er, sr); }
+            }
+
+            // Avatari shrjanak@, aktiv xaxacoxi taymeri oxak@ ev siluet@
+            Rectangle outerRing = new Rectangle(avatarRect.X - 4, avatarRect.Y - 4, avatarRect.Width + 8, avatarRect.Height + 8);
+            using (var trackPath = CreateRoundedRect(outerRing, 13f))
+            using (var trackPen = new Pen(Color.FromArgb(36, 48, 70), isActive ? 5f : 2f))
+                g.DrawPath(trackPen, trackPath);
 
             if (isActive)
             {
-                Rectangle ring = new Rectangle(avatarRect.X - 4, avatarRect.Y - 4, avatarRect.Width + 8, avatarRect.Height + 8);
-                using (var bp = CreateRoundedRect(ring, 13))
-                using (var bpen = new Pen(Color.FromArgb(40, 52, 74), 4.5f)) g.DrawPath(bpen, bp);
-                DrawAvatarTimerRing(g, ring, 13f, ballsMoving ? 1f : frac, ballsMoving ? Color.FromArgb(72, 224, 96) : tc, 4.5f);
+                DrawAvatarTimerRing(g, outerRing, 13f, ballsMoving ? 1f : frac, Color.FromArgb(62, ringColor.R, ringColor.G, ringColor.B), 8.5f);
+                DrawAvatarTimerRing(g, outerRing, 13f, ballsMoving ? 1f : frac, ringColor, 4.4f);
             }
 
-            using (var ap = CreateRoundedRect(avatarRect, 10))
-            using (var ab = new SolidBrush(playerNum == 1 ? Color.FromArgb(38, 128, 224) : Color.FromArgb(215, 65, 65)))
-            using (var ar = new Pen(Color.FromArgb(70, 85, 110), 1.5f))
-            { g.FillPath(ab, ap); g.DrawPath(ar, ap); }
-
-            using (var af = new Font("Segoe UI", 13, FontStyle.Bold))
-            using (var nf = new Font("Segoe UI", 9.5f, FontStyle.Bold))
-            using (var tf = new Font("Segoe UI", 7.5f, FontStyle.Bold))
+            using (var avPath = CreateRoundedRect(avatarRect, 10f))
+            using (var avBg = new LinearGradientBrush(avatarRect,
+                playerNum == 1 ? Color.FromArgb(36, 108, 194) : Color.FromArgb(182, 48, 60),
+                playerNum == 1 ? Color.FromArgb(16, 44, 88) : Color.FromArgb(78, 18, 28),
+                LinearGradientMode.ForwardDiagonal))
+            using (var avRim = new Pen(isActive ? Color.FromArgb(190, 255, 255, 255) : Color.FromArgb(88, 108, 138), 1.4f))
             {
-                g.DrawString($"P{playerNum}", af, Brushes.White, avatarRect, CenterSf());
-
-                Rectangle nb = new Rectangle(infoX, 13, barWidth, 22);
-                using (var nbp = CreateRoundedRect(nb, 6))
-                using (var nbb = new SolidBrush(Color.FromArgb(24, 34, 52))) g.FillPath(nbb, nbp);
-
-                int sec = Math.Max(0, (int)Math.Ceiling(turnTimeRemaining));
-                string status = isActive ? (ballsMoving ? "SHOT..." : (ballInHand ? $"BALL IN HAND ({sec}s)" : $"YOUR TURN ({sec}s)"))
-                    : (group == BallGroup.None ? "OPEN" : (group == BallGroup.Solids ? "SOLIDS" : "STRIPES"));
-                Color sc = isActive ? (ballsMoving ? Color.FromArgb(110, 240, 120) : tc) : Color.LightSteelBlue;
-
-                var rightSf = new StringFormat { Alignment = StringAlignment.Far };
-                using (var sb = new SolidBrush(sc))
+                g.FillPath(avBg, avPath);
+                GraphicsState st = g.Save();
+                g.SetClip(avPath);
+                using (var halo = new SolidBrush(Color.FromArgb(34, 255, 255, 255)))
+                    g.FillEllipse(halo, avatarRect.X + 8, avatarRect.Y + 4, avatarRect.Width - 16, avatarRect.Height - 16);
+                using (var sil = new LinearGradientBrush(avatarRect, Color.FromArgb(245, 240, 246, 255), Color.FromArgb(215, 175, 192, 218), LinearGradientMode.Vertical))
                 {
-                    if (leftAligned) { g.DrawString($"Player {playerNum}", nf, Brushes.White, infoX + 8, 15); g.DrawString(status, tf, sb, new RectangleF(infoX, 17, barWidth - 8, 18), rightSf); }
-                    else { g.DrawString($"Player {playerNum}", nf, Brushes.White, new RectangleF(infoX, 15, barWidth - 8, 20), rightSf); g.DrawString(status, tf, sb, infoX + 8, 17); }
+                    g.FillEllipse(sil, avatarRect.X + 20, avatarRect.Y + 11, 22, 22);
+                    g.FillEllipse(sil, avatarRect.X + 9, avatarRect.Y + 34, 44, 34);
                 }
-
-                // Xaxacoxi mnacac gnderi takardak@
-                Rectangle tr = new Rectangle(infoX, 39, barWidth, 27);
-                using (var tp = CreateRoundedRect(tr, 13))
-                using (var tbg = new SolidBrush(Color.FromArgb(18, 26, 40)))
-                using (var tbr = new Pen(Color.FromArgb(46, 62, 88), 1f))
-                { g.FillPath(tbg, tp); g.DrawPath(tbr, tp); }
-
-                var gBalls = group == BallGroup.None ? new List<Ball>() :
-                    balls.Where(b => !b.IsCue && !b.IsEight && (group == BallGroup.Solids ? !b.IsStriped : b.IsStriped)).OrderBy(b => b.Number).ToList();
-
-                for (int i = 0; i < 7; i++)
-                {
-                    float cx = leftAligned ? tr.X + 20 + i * 26 : tr.Right - 20 - i * 26;
-                    RectangleF sr = new RectangleF(cx - 9f, tr.Y + tr.Height / 2f - 9f, 18f, 18f);
-                    if (i < gBalls.Count && !gBalls[i].Pocketed) DrawMiniBall(g, gBalls[i], sr);
-                    else using (var es = new SolidBrush(Color.FromArgb(10, 15, 24))) using (var er = new Pen(Color.FromArgb(38, 50, 72), 1f)) { g.FillEllipse(es, sr); g.DrawEllipse(er, sr); }
-                }
+                using (var strip = new SolidBrush(Color.FromArgb(180, 10, 15, 24)))
+                    g.FillRectangle(strip, avatarRect.X, avatarRect.Bottom - 16, avatarRect.Width, 16);
+                using (var af = new Font("Segoe UI", 8.2f, FontStyle.Bold))
+                using (var csf = CenterSf())
+                    g.DrawString($"P{playerNum}", af, Brushes.White, new RectangleF(avatarRect.X, avatarRect.Bottom - 16, avatarRect.Width, 16), csf);
+                g.Restore(st);
+                g.DrawPath(avRim, avPath);
             }
+
+            // Artaqin 5-ankyun astx-beyj@ (mobil 8 Ball Pool oji makardaki nish)
+            DrawStarBadge(g, leftAligned ? startX - 6f : startX + barWidth + 6f, 40f, playerNum);
+        }
+
+        private void DrawStarBadge(Graphics g, float cx, float cy, int playerNum)
+        {
+            // 5-ankyun astxi nkarum@ stverov, paylov ev tvov
+            using (var shadow = CreateStarPath(cx, cy + 2f, 20f, 9.5f))
+            using (var shBr = new SolidBrush(Color.FromArgb(120, 0, 0, 0)))
+                g.FillPath(shBr, shadow);
+
+            using (var star = CreateStarPath(cx, cy, 20f, 9.5f))
+            using (var bg = new LinearGradientBrush(new RectangleF(cx - 20f, cy - 20f, 40f, 40f),
+                playerNum == 1 ? Color.FromArgb(72, 178, 255) : Color.FromArgb(248, 86, 98),
+                playerNum == 1 ? Color.FromArgb(24, 92, 188) : Color.FromArgb(164, 28, 42),
+                LinearGradientMode.Vertical))
+            using (var rim = new Pen(Color.FromArgb(245, 232, 168), 1.5f))
+            using (var f = new Font("Segoe UI", 9.6f, FontStyle.Bold))
+            using (var csf = CenterSf())
+            {
+                g.FillPath(bg, star);
+                g.DrawPath(rim, star);
+                g.DrawString(playerNum.ToString(), f, Brushes.Black, new RectangleF(cx - 12f, cy - 10f, 24f, 24f), csf);
+                g.DrawString(playerNum.ToString(), f, Brushes.White, new RectangleF(cx - 12f, cy - 11f, 24f, 24f), csf);
+            }
+        }
+
+        private GraphicsPath CreateStarPath(float cx, float cy, float outerR, float innerR)
+        {
+            // 5-ankyun astxi erkrachapakan urvagic
+            PointF[] pts = new PointF[10];
+            for (int i = 0; i < 10; i++)
+            {
+                double ang = -Math.PI / 2.0 + i * Math.PI / 5.0;
+                float r = i % 2 == 0 ? outerR : innerR;
+                pts[i] = new PointF(cx + (float)Math.Cos(ang) * r, cy + (float)Math.Sin(ang) * r);
+            }
+            var p = new GraphicsPath();
+            p.AddPolygon(pts);
+            return p;
         }
 
         private void DrawAvatarTimerRing(Graphics g, RectangleF r, float rad, float frac, Color color, float thick)
@@ -824,20 +984,29 @@ namespace Billiard
             }
         }
 
-        private void DrawMiniBall(Graphics g, Ball b, RectangleF rect)
+        private void DrawMiniBall(Graphics g, Ball b, RectangleF rect, bool showNumber = false)
         {
-            // Poqr gndi nkarum@ HUD-um ev aj koxmi sharqum
+            // Poqr gndi nkarum@ HUD-um (tverov) ev aj koxmi sharqum
             GraphicsState st = g.Save();
             using (var cp = new GraphicsPath())
             {
                 cp.AddEllipse(rect); g.SetClip(cp);
                 if (b.IsStriped) { g.FillEllipse(Brushes.White, rect); using (var sb = new SolidBrush(b.Color)) g.FillRectangle(sb, rect.X, rect.Y + rect.Height * 0.25f, rect.Width, rect.Height * 0.5f); }
                 else using (var sb = new SolidBrush(b.Color)) g.FillEllipse(sb, rect);
-                float ir = rect.Width * 0.24f;
+
+                float ir = rect.Width * (showNumber ? 0.28f : 0.24f);
                 g.FillEllipse(Brushes.White, rect.X + rect.Width / 2f - ir, rect.Y + rect.Height / 2f - ir, ir * 2, ir * 2);
+                if (showNumber)
+                    using (var nf = new Font("Segoe UI", 6.1f, FontStyle.Bold))
+                    using (var csf = CenterSf())
+                        g.DrawString(b.Number.ToString(), nf, Brushes.Black, rect, csf);
+
+                using (var spec = new SolidBrush(Color.FromArgb(115, 255, 255, 255)))
+                    g.FillEllipse(spec, rect.X + rect.Width * 0.22f, rect.Y + rect.Height * 0.12f, rect.Width * 0.34f, rect.Height * 0.20f);
             }
             g.Restore(st);
-            g.DrawEllipse(Pens.Black, rect);
+            using (var outl = new Pen(Color.FromArgb(175, 0, 0, 0), 1f))
+                g.DrawEllipse(outl, rect);
         }
 
         private void DrawBallReturnTrack(Graphics g)
@@ -922,8 +1091,8 @@ namespace Billiard
             using (var outl = new Pen(Color.FromArgb(120, 0, 0, 0), 1f))
             using (var bw = new SolidBrush(Color.FromArgb(246, 246, 244)))
             using (var cw = new SolidBrush(Color.FromArgb(248, 248, 245)))
+            using (var sf = CenterSf())
             {
-                var sf = CenterSf();
                 foreach (var b in balls)
                 {
                     if (b.Pocketed) continue;
@@ -1050,11 +1219,12 @@ namespace Billiard
             using (var bd = new Pen(Color.FromArgb(245, 198, 64), 2.5f))
             using (var wf = new Font("Segoe UI", 18, FontStyle.Bold))
             using (var sf = new Font("Segoe UI", 10f))
+            using (var csf = CenterSf())
             {
                 g.FillPath(bg, p); g.DrawPath(bd, p);
-                g.DrawString(bannerTitle, wf, Brushes.Gold, new RectangleF(br.X, br.Y + 14, br.Width, 40), CenterSf());
-                g.DrawString(bannerSubtitle, sf, Brushes.WhiteSmoke, new RectangleF(br.X, br.Y + 54, br.Width, 24), CenterSf());
-                g.DrawString("Нажмите NEW MATCH или кнопку меню", sf, Brushes.LightSteelBlue, new RectangleF(br.X, br.Y + 80, br.Width, 24), CenterSf());
+                g.DrawString(bannerTitle, wf, Brushes.Gold, new RectangleF(br.X, br.Y + 14, br.Width, 40), csf);
+                g.DrawString(bannerSubtitle, sf, Brushes.WhiteSmoke, new RectangleF(br.X, br.Y + 54, br.Width, 24), csf);
+                g.DrawString("Нажмите NEW MATCH или кнопку меню", sf, Brushes.LightSteelBlue, new RectangleF(br.X, br.Y + 80, br.Width, 24), csf);
             }
         }
 
